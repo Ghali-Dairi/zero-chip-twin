@@ -1,0 +1,24 @@
+{
+  "name": "bouclier2-scada",
+  "version": "1.0.0",
+  "description": "SCADA + jumeau numérique Bouclier 2.0 / carte vivante des pièges (Défi 04 Stellantis, 48H UIR)",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "mqtt": "^5.16.1",
+    "pdfkit": "^0.15.2",
+    "three": "^0.170.0",
+    "uplot": "^1.6.31",
+    "ws": "^8.23.0",
+    "zod": "^4.6.7"
+  }
+}

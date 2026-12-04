@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Culasse live : Carte des pièges</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#eef0f6;--mute:#8d92a8;--faint:#4a4f6a;--line:rgba(255,255,255,.12);--red:#ff3348;--blue:#3d9bff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#05060f;overflow:hidden}
+#app{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0;background:radial-gradient(ellipse at 45% 40%,#1d2046 0%,#0c0e22 55%,#05060f 100%)}
+#gl{position:absolute;inset:0;width:1600px;height:900px;display:block;touch-action:none;cursor:grab}
+#gl.drag{cursor:grabbing}
+.ui{position:absolute;inset:0;font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:11px;pointer-events:none}
+.ui>*{position:absolute}
+.cp{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;white-space:nowrap;font-weight:500}
+.mu{color:var(--mute)}
+.pn{background:rgba(14,16,36,.78);border:1px solid var(--line);backdrop-filter:blur(6px)}
+.tb{display:flex;align-items:center;justify-content:center;height:22px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#e8eaf2;font-weight:600;font-size:9.2px;letter-spacing:1.1px;white-space:nowrap;pointer-events:auto;cursor:pointer;text-transform:uppercase}
+.tb:hover{filter:brightness(.95)}
+.tb.on{background:#f2f3f7;color:#10121f;border-color:#f2f3f7}
+.tb.red{background:var(--red);color:#fff;border-color:var(--red)}
+.cfg{display:block;width:247px;padding:7px 10px;border:1px solid var(--line);background:rgba(14,16,36,.7);pointer-events:auto;cursor:pointer;margin-bottom:5px}
+.cfg b{display:block;font-size:12.5px}
+.cfg span{font-size:10.5px;color:var(--mute)}
+.cfg.on{border-color:rgba(255,255,255,.6);box-shadow:inset 3px 0 0 var(--red)}
+.chip{left:800px;top:62px;transform:translateX(-50%);display:flex;align-items:center;gap:7px;height:23px;padding:0 12px;border:1px solid var(--line);background:rgba(14,16,36,.85);color:#e8eaf2;font-weight:600;font-size:9.4px;letter-spacing:1.3px;white-space:nowrap;cursor:pointer;pointer-events:auto}
+.chip i{display:block;width:6px;height:6px;border-radius:50%;background:var(--red)}
+.chip.on i{animation:bl 1.2s steps(2) infinite}@keyframes bl{50%{opacity:.15}}
+.blk{position:absolute;inset:0;display:none;background:#05060f;pointer-events:auto;z-index:20;font-family:Inter,sans-serif;color:#eef0f6}.blk.on{display:block}
+.turn{position:fixed;left:0;right:0;bottom:14px;text-align:center;font:600 12px 'JetBrains Mono',monospace;color:var(--mute);display:none}
+@media (orientation:portrait) and (max-width:820px){.turn{display:block}}
+</style>
+</head>
+<body>
+<div id="app"><canvas id="gl" aria-label="Simulation 3D : copeaux dans le circuit d'eau d'une culasse et zones où ils restent après lavage"></canvas></div>
+<div class="turn">Tournez le téléphone pour voir toute la console</div>
+<script>window.MODEL=/*MODEL*/{};window.D=/*DATA*/{};window.BLENDER=/*BLENDER*/{};</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
+const W=1600,H=900,D=window.D,C={ink:'#eef0f6',mute:'#8d92a8',line:'rgba(255,255,255,.12)',red:'#ff3348',blue:'#3d9bff',orange:'#ff9a2e'};
+const app=document.getElementById('app'),canvas=document.getElementById('gl');
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),fx=(n,d=1)=>n.toFixed(d).replace('.',',');
+const b64=(s,T)=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new T(u.buffer);};
+function blenderGeo(name){const p=window.MODEL[name][0],g=new THREE.BufferGeometry();
+  const P=b64(p.p,Int16Array),pos=new Float32Array(P.length);for(let i=0;i<P.length;i++)pos[i]=P[i]/10;
+  const N=b64(p.n,Int8Array),nor=new Float32Array(N.length);for(let i=0;i<N.length;i++)nor[i]=N[i]/127;
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));
+  g.setIndex(new THREE.BufferAttribute(b64(p.i,p.big?Uint32Array:Uint16Array),1));
+  if(p.c){const c=b64(p.c,Uint8Array),col=new Float32Array(c.length);for(let i=0;i<c.length;i++)col[i]=c[i]/255;g.setAttribute('color',new THREE.BufferAttribute(col,3));}
+  return g;}
+/* scene */
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:!!window.__rec});
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.localClippingEnabled=true;
+const scene=new THREE.Scene();scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),0.04).texture;
+const camera=new THREE.PerspectiveCamera(30,W/H,20,8000);
+scene.add(new THREE.HemisphereLight(0xdfe6ff,0x1a1c3a,0.7));const sun=new THREE.DirectionalLight(0xfff3e6,1.7);sun.position.set(420,520,-340);scene.add(sun);const rim=new THREE.DirectionalLight(0x8c5aff,1.4);rim.position.set(-450,260,250);scene.add(rim);
+const root=new THREE.Group();root.rotation.x=-Math.PI/2;scene.add(root);
+const PIV=new THREE.Vector3(3,0,64);const head=new THREE.Group();head.position.copy(PIV);root.add(head);const inner=new THREE.Group();inner.position.copy(PIV).multiplyScalar(-1);head.add(inner);
+const gHead=blenderGeo('Culasse');
+const mGlass=new THREE.MeshPhysicalMaterial({color:0x9fb2cf,metalness:0.3,roughness:0.22,transparent:true,opacity:0.13,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:1.6});
+const headGlass=new THREE.Mesh(gHead,mGlass);headGlass.renderOrder=5;inner.add(headGlass);
+const edges=new THREE.LineSegments(new THREE.EdgesGeometry(gHead,32),new THREE.LineBasicMaterial({color:0xa9b9d8,transparent:true,opacity:0.22}));inner.add(edges);
+const valves=new THREE.Mesh(blenderGeo('Soupapes'),new THREE.MeshStandardMaterial({color:0xb9bec8,metalness:0.95,roughness:0.28,envMapIntensity:1.8}));inner.add(valves);
+const gF=blenderGeo('Circuit');
+const mFS=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.6,metalness:0.0,transparent:true,opacity:0.5,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:0.3});
+mFS.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance = vColor.rgb*0.55; diffuseColor.rgb *= 0.35;');};
+const mFB=new THREE.MeshStandardMaterial({color:0x3d8fef,roughness:0.3,transparent:true,opacity:0.4,depthWrite:false,side:THREE.DoubleSide,emissive:0x0d3c88,emissiveIntensity:0.6});
+const fluid=new THREE.Mesh(gF,mFS);fluid.renderOrder=3;inner.add(fluid);
+
+/* chips */
+const chipGeo=new THREE.TorusGeometry(2.6,0.6,5,9,Math.PI*1.35);chipGeo.scale(1,1,2.2);
+const mChip=new THREE.MeshStandardMaterial({color:0xff2a3c,metalness:0.5,roughness:0.3,emissive:0xff1028,emissiveIntensity:0.9});
+const NT=40,live=new THREE.InstancedMesh(chipGeo,mChip,NT);live.frustumCulled=false;inner.add(live);
+const NP=200,traps=new THREE.InstancedMesh(chipGeo,mChip,NP);traps.frustumCulled=false;inner.add(traps);
+const halos=new THREE.Group();inner.add(halos);
+const trails=new THREE.Group();inner.add(trails);
+const dm=new THREE.Object3D();
+/* state */
+const S={cfg:0,t:0,play:true,speed:0.25,cam:'hero',ov:{vitesses:1,copeaux:1,halos:1,trajets:0},T:0,auto:true,idle:0};
+const FR=0.02,cfgs=D.configs;
+function phases(cf){const p=[{t0:0,t1:0.6,ax:'x',deg:0,name:'Surfaçage, plan de joint en haut'+(cf.bouclier?` · bouclier ${fx(cf.bouclier,1)} m/s`:'')}];let t=0.6;
+  cf.seq.forEach((s,i)=>{p.push({t0:t,t1:t+s[2],ax:s[0],deg:s[1],name:cf.seq.length>1?`Lavage, orientation ${i+1} sur ${cf.seq.length}`:`Lavage orifices en bas, ${fx(cf.v,0)} m/s`});t+=s[2];});return p;}
+const qa=new THREE.Quaternion(),qb=new THREE.Quaternion(),AX={x:new THREE.Vector3(1,0,0),y:new THREE.Vector3(0,1,0)};
+function orient(cf,t){const ph=phases(cf);let i=ph.findIndex(p=>t<p.t1);if(i<0)i=ph.length-1;const p=ph[i],pr=ph[Math.max(0,i-1)];
+  qa.setFromAxisAngle(AX[pr.ax],pr.deg*Math.PI/180);qb.setFromAxisAngle(AX[p.ax],p.deg*Math.PI/180);const f=i==0?1:clamp((t-p.t0)/0.35,0,1);
+  head.quaternion.copy(qa).slerp(qb,f*f*(3-2*f));return p;}
+function buildMap(){const cf=cfgs[S.cfg],pts=cf.points;
+  for(let i=0;i<NP;i++){const p=pts[i];if(p){dm.position.set(p[0],p[1],p[2]);dm.rotation.set(i*1.3,i*0.7,i*2.1);dm.scale.setScalar(1.1);}else dm.scale.setScalar(0);dm.updateMatrix();traps.setMatrixAt(i,dm.matrix);}
+  traps.instanceMatrix.needsUpdate=true;
+  halos.clear();const B=15,m=new Map();pts.forEach(p=>{const k=p.map(v=>Math.floor(v/B)).join(',');const e=m.get(k)||{n:0,s:[0,0,0]};e.n++;e.s[0]+=p[0];e.s[1]+=p[1];e.s[2]+=p[2];m.set(k,e);});
+  let mx=1;m.forEach(e=>mx=Math.max(mx,e.n));
+  m.forEach(e=>{const f=e.n/mx,h=new THREE.Mesh(new THREE.SphereGeometry(5+9*Math.sqrt(f),24,16),new THREE.MeshBasicMaterial({color:new THREE.Color('#ff3020').lerp(new THREE.Color('#ffb040'),1-f),transparent:true,opacity:0.22+0.4*f,depthWrite:false,blending:THREE.AdditiveBlending}));
+    h.position.set(e.s[0]/e.n,e.s[1]/e.n,e.s[2]/e.n);h.renderOrder=8;halos.add(h);const h2=h.clone();h2.material=h.material.clone();h2.material.opacity*=0.35;h2.scale.setScalar(1.9);halos.add(h2);});
+  trails.clear();const tr=cf.traces;for(let c=0;c<NT;c++){const v=[];tr.forEach(fr=>{if(fr[c*3]!==null)v.push(fr[c*3],fr[c*3+1],fr[c*3+2]);});
+    if(v.length>5){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));trails.add(new THREE.Line(g,new THREE.LineBasicMaterial({color:'#ff6070',transparent:true,opacity:0.55,blending:THREE.AdditiveBlending})));}}
+}
+function drawLive(){const cf=cfgs[S.cfg],tr=cf.traces,f=Math.min(tr.length-1,Math.floor(S.t/FR)),g=clamp(S.t/FR-f,0,1),fr=tr[f],nx=tr[Math.min(tr.length-1,f+1)];
+  for(let c=0;c<NT;c++){const a=fr[c*3],b=nx[c*3];if(a===null||b===null||!S.ov.copeaux){dm.scale.setScalar(0);}else{dm.position.set(a+(b-a)*g,fr[c*3+1]+(nx[c*3+1]-fr[c*3+1])*g,fr[c*3+2]+(nx[c*3+2]-fr[c*3+2])*g);dm.rotation.set(c+S.t*30,c*0.7+S.t*20,c*2.1);dm.scale.setScalar(1.2);}
+    dm.updateMatrix();live.setMatrixAt(c,dm.matrix);}live.instanceMatrix.needsUpdate=true;}
+/* camera */
+const CAMS={hero:{p:[-400,330,580],t:[10,50,0]},dessus:{p:[0,760,30],t:[0,60,0]},profil:{p:[30,100,660],t:[10,60,0]},bout:{p:[-600,200,160],t:[0,60,0]}};
+const cam={p:new THREE.Vector3(-400,330,580),t:new THREE.Vector3(10,50,0)},orb={az:0,el:0,k:1};
+function stepCam(dt){const c=CAMS[S.cam],f=1-Math.exp(-dt/0.4);cam.p.lerp(new THREE.Vector3(...c.p),f);cam.t.lerp(new THREE.Vector3(...c.t),f);
+  const off=cam.p.clone().sub(cam.t).multiplyScalar(orb.k);off.applyAxisAngle(new THREE.Vector3(0,1,0),orb.az);const ax=new THREE.Vector3(0,1,0).cross(off).normalize();off.applyAxisAngle(ax,-clamp(orb.el,-0.9,0.9));
+  camera.position.copy(cam.t).add(off);camera.lookAt(cam.t);}
+/* HUD */
+const ui=document.createElement('div');ui.className='ui';app.appendChild(ui);
+const add=h=>{const t=document.createElement('template');t.innerHTML=h.trim();const e=t.content.firstChild;ui.appendChild(e);return e;};
+add(`<div style="left:35px;top:33px;width:43px;height:3px;background:${C.red}"></div>`);
+add(`<div style="left:35px;top:45px;font-size:25px;font-weight:700;letter-spacing:-.3px">Culasse <span style="color:${C.red}">·</span> Carte des pièges</div>`);
+add(`<div class="cp" style="left:35px;top:82px">Simulation MuJoCo · 1 000 copeaux par réglage · circuit d'eau réel du modèle</div>`);
+const eBig=add(`<div style="left:33px;top:104px;font-size:58px;font-weight:800;letter-spacing:-3px;line-height:1"></div>`);
+const eBigL=add(`<div class="cp" style="left:35px;top:168px"></div>`);
+const eStats=add(`<div style="left:35px;top:190px;width:247px;display:flex;justify-content:space-between"></div>`);
+add(`<div class="cp" style="left:35px;top:240px;font-weight:700">Réglage simulé</div>`);
+const eCfgs=add(`<div style="left:35px;top:258px"></div>`);
+const cfgEls=cfgs.map((cf,i)=>{const e=document.createElement('div');e.className='cfg';e.innerHTML=`<b>${cf.nom}</b><span>${cf.desc}</span>`;e.onclick=()=>{take();setCfg(i);};eCfgs.appendChild(e);return e;});
+add(`<div class="pn" style="left:1318px;top:36px;width:245px;height:236px"></div>`);
+add(`<div class="cp" style="left:1329px;top:47px;font-weight:700">Copeaux restés après lavage</div>`);
+add(`<div class="cp mu" style="left:1329px;top:62px;font-size:9px">pour 1 000 copeaux simulés</div>`);
+const svgBar=add(`<svg style="left:1326px;top:80px" width="232" height="186"></svg>`);
+add(`<div class="pn" style="left:1318px;top:281px;width:245px;height:120px"></div>`);
+add(`<div class="cp" style="left:1329px;top:292px;font-weight:700">Restés, par orifice d'entrée</div>`);
+const svgPort=add(`<svg style="left:1326px;top:310px" width="232" height="86"></svg>`);
+add(`<div class="pn" style="left:1318px;top:410px;width:245px;height:118px"></div>`);
+add(`<div class="cp" style="left:1329px;top:421px;font-weight:700">Vitesse du lavage</div>`);
+add(`<div style="left:1329px;top:442px;width:224px;height:10px;background:linear-gradient(90deg,${C.red} 0%,${C.red} 6%,${C.orange} 28%,${C.blue} 70%)"></div>`);
+add(`<div class="cp mu" style="left:1329px;top:458px;font-size:9px">lente : zone piège</div>`);add(`<div class="cp mu" style="right:48px;top:458px;font-size:9px">rapide</div>`);
+add(`<div style="left:1329px;top:478px;width:224px;font-size:10.5px;line-height:1.4;color:${C.mute}">Écoulement potentiel de la sortie d'eau vers les huit orifices. Les copeaux restent là où le lavage est lent.</div>`);
+add(`<div class="pn" style="left:1296px;top:712px;width:268px;height:173px"></div>`);
+const B={};const GR={cam:[['hero','Hero'],['dessus','Dessus'],['profil','Profil'],['bout','Bout']],ov:[['vitesses','Vitesses'],['copeaux','Copeaux'],['halos','Zones'],['trajets','Trajets']]};
+const group=(label,list,y,pre)=>{add(`<div class="cp mu" style="left:1305px;top:${y}px">${label}</div>`);let x=1305;list.forEach(([k,t])=>{const w=Math.round(t.length*6.6+16);B[pre+k]=add(`<div class="tb" style="left:${x}px;top:${y+16}px;width:${w}px">${t}</div>`);x+=w+4;});};
+group('Caméra',GR.cam,722,'cam_');group('Calques',GR.ov,776,'ov_');
+add(`<div class="cp mu" style="left:1305px;top:830px">Lecture</div>`);
+B.blender=add(`<div class="tb red" style="left:35px;top:846px;width:247px;height:30px;font-size:10.5px">◉ &nbsp;Rendu Blender HD</div>`);
+B.play=add(`<div class="tb red" style="left:1305px;top:846px;width:80px;height:26px"></div>`);
+B.slow=add(`<div class="tb" style="left:1389px;top:846px;width:76px;height:26px">Ralenti</div>`);B.fast=add(`<div class="tb" style="left:1469px;top:846px;width:84px;height:26px">Temps réel</div>`);
+const ePhase=add(`<div style="left:0;right:0;top:806px;text-align:center;font-size:15px;font-weight:600"></div>`);
+add(`<div style="left:600px;top:834px;width:400px;height:3px;background:#d9dce0"></div>`);const eProg=add(`<div style="left:600px;top:834px;height:3px;background:${C.red}"></div>`);
+const eTime=add(`<div class="cp mu" style="left:0;right:0;top:846px;text-align:center"></div>`);
+add(`<div class="cp" style="left:0;right:0;top:875px;text-align:center;color:#4a4f6a">Glisser pour tourner · molette pour zoomer · 1 à 5 : réglages · espace : pause</div>`);
+add(`<div class="cp" style="left:560px;top:34px;display:flex;gap:18px">${[['Copeaux',C.red],['Lavage rapide',C.blue],['Lavage lent',C.orange],['Culasse (verre)','#9aa8c4'],['Soupapes','#c3c8d2']].map(([t,c])=>`<span><i style="display:inline-block;width:15px;height:2.6px;background:${c};vertical-align:middle;margin-right:6px"></i>${t}</span>`).join('')}</div>`);
+const eNote=add(`<div style="left:35px;top:${258+cfgs.length*52+8}px;width:247px;font-size:10.5px;line-height:1.45;color:${C.mute}"></div>`);
+const chip=add(`<div class="chip"></div>`);
+const blk=document.createElement('div');blk.className='blk';app.appendChild(blk);
+blk.innerHTML=`<div style="position:absolute;left:40px;top:28px;font-size:22px;font-weight:700">Rendu Blender <span style="color:#ff3348">·</span> lavage actuel</div>
+<div style="position:absolute;left:40px;top:62px;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#8d92a8">Cycles · culasse en verre, circuit d'eau coloré par la vitesse du lavage, zones où restent les 96 copeaux</div>
+<div id="bv" style="position:absolute;left:40px;top:92px;width:1520px;height:760px;display:flex;align-items:center;justify-content:center"></div>
+<div style="position:absolute;right:40px;top:30px;display:flex;gap:6px">
+<div class="tb on" data-v="video" style="width:130px;height:28px">Vidéo tournante</div><div class="tb" data-v="image" style="width:110px;height:28px">Image HD</div><div class="tb red" data-v="close" style="width:90px;height:28px">Fermer</div></div>`;
+const bv=blk.querySelector('#bv');let bmode='video';
+function showB(m){bmode=m;blk.querySelectorAll('[data-v]').forEach(e=>e.classList.toggle('on',e.dataset.v===m));
+  bv.innerHTML=m==='video'?(window.BLENDER.video?`<video src="${window.BLENDER.video}" autoplay loop muted playsinline style="width:100%;height:100%;object-fit:contain;box-shadow:0 20px 60px rgba(0,0,0,.6)"></video>`:'<div style="color:#8d92a8">Vidéo en cours de rendu</div>'):`<img src="${window.BLENDER.image}" style="max-width:100%;max-height:100%;box-shadow:0 20px 60px rgba(0,0,0,.6)">`;}
+blk.querySelectorAll('[data-v]').forEach(e=>e.onclick=()=>{if(e.dataset.v==='close'){blk.classList.remove('on');bv.innerHTML='';S.blender=false;}else showB(e.dataset.v);});
+B.blender.onclick=()=>{take();S.blender=true;blk.classList.add('on');showB(window.BLENDER.video?'video':'image');};
+function setCfg(i){S.cfg=i;S.t=0;buildMap();drawHud();}
+function drawHud(){const cf=cfgs[S.cfg],rest=cf.pieges,ent=cf.entres;
+  eBig.textContent=rest;eBig.style.color=rest?C.red:C.blue;eBigL.textContent=rest?`copeaux restés dans le circuit sur 1 000`:'copeau resté dans le circuit';
+  eStats.innerHTML=[['Entrés',ent,'sur 1 000'],['Restés',fx(100*rest/1000,1),'%'],['Lavage',fx(cf.v,0),'m/s']].map(([a,b,c])=>`<div><div class="cp mu" style="font-size:8.8px">${a}</div><div style="font-size:17px;font-weight:700">${b} <span style="font-size:9.5px;font-weight:500;color:${C.mute}">${c}</span></div></div>`).join('');
+  cfgEls.forEach((e,i)=>e.classList.toggle('on',i===S.cfg));
+  eNote.innerHTML=cf.id==='bouclier01'?'À 0,1 m/s, plus de la moitié des copeaux entre encore. Dans ce modèle, ils restent près des orifices et partent au lavage : à vérifier par essai.':cf.id==='bouclier'?'À 0,5 m/s, aucun copeau n\'entre : le lavage n\'a plus rien à sortir.':'';
+  const mx=Math.max(...cfgs.map(c=>c.pieges),1);let s='';cfgs.forEach((c,i)=>{const y=6+i*36,w=Math.max(2,c.pieges/mx*150),on=i===S.cfg;
+    s+=`<text x="0" y="${y+9}" font-size="9.5" font-weight="${on?700:500}" fill="${C.ink}">${c.nom}</text><rect x="0" y="${y+14}" width="${w}" height="10" fill="${c.pieges?C.red:C.blue}" opacity="${on?1:0.45}"/><text x="${w+6}" y="${y+23}" font-size="10" font-weight="700" fill="${C.ink}">${c.pieges}</text>`;});svgBar.innerHTML=s;
+  let p='';const mp=Math.max(...cf.par_orifice,1);D.ports.forEach((q,i)=>{const x=14+i*28,v=cf.par_orifice[i],h=v/mp*44;p+=`<rect x="${x-8}" y="${54-h}" width="16" height="${h}" fill="${C.red}"/><circle cx="${x}" cy="66" r="9" fill="#14162c" stroke="${C.ink}"/><text x="${x}" y="69.5" font-size="9" text-anchor="middle" font-weight="700" fill="${C.ink}">${i+1}</text><text x="${x}" y="${50-h}" font-size="9" text-anchor="middle" fill="${C.mute}">${v}</text>`;});svgPort.innerHTML=p;
+}
+for(const[k]of GR.cam)B['cam_'+k].onclick=()=>{take();S.cam=k;orb.az=orb.el=0;orb.k=1;};
+for(const[k]of GR.ov)B['ov_'+k].onclick=()=>{take();S.ov[k]=S.ov[k]?0:1;};
+B.play.onclick=()=>{take();S.play=!S.play;};B.slow.onclick=()=>{take();S.speed=0.25;};B.fast.onclick=()=>{take();S.speed=1;};
+function take(){S.auto=false;S.idle=S.T;}
+chip.onclick=e=>{e.stopPropagation();S.auto=!S.auto;S.idle=S.T;};
+let drag=null,scale=1;
+canvas.addEventListener('pointerdown',e=>{take();drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);canvas.classList.add('drag');});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;orb.az-=(e.clientX-drag.x)/scale*0.006;orb.el=clamp(orb.el+(e.clientY-drag.y)/scale*0.004,-0.9,0.9);drag={x:e.clientX,y:e.clientY};S.idle=S.T;});
+const end=()=>{drag=null;canvas.classList.remove('drag');};canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);
+canvas.addEventListener('wheel',e=>{e.preventDefault();take();orb.k=clamp(orb.k*Math.exp(e.deltaY*0.0012),0.4,2.2);},{passive:false});
+addEventListener('keydown',e=>{const n=parseInt(e.key);if(n>=1&&n<=cfgs.length){take();setCfg(n-1);}else if(e.key===' '){take();S.play=!S.play;e.preventDefault();}});
+function fit(){scale=Math.min(innerWidth/W,innerHeight/H);app.style.transform=`translate(${(innerWidth-W*scale)/2}px,${(innerHeight-H*scale)/2}px) scale(${scale})`;renderer.setPixelRatio(clamp((devicePixelRatio||1)*scale,0.75,2));renderer.setSize(W,H,false);}
+addEventListener('resize',fit);fit();
+const TOUR=['hero','dessus','profil','hero','bout'];
+function frame(dt){S.T+=dt;if(S.blender)return;const cf=cfgs[S.cfg],len=cf.traces.length*FR;
+  if(!S.auto&&S.T-S.idle>25)S.auto=true;
+  if(S.play)S.t+=dt*S.speed;
+  if(S.t>len+1.6){if(S.auto){setCfg((S.cfg+1)%cfgs.length);S.cam=TOUR[S.cfg%TOUR.length];orb.az=orb.el=0;orb.k=1;}else S.t=0;}
+  const done=S.t>=len;let ph={name:''};if(!done)ph=orient(cf,S.t);else head.quaternion.slerp(new THREE.Quaternion(),1-Math.exp(-dt/0.35));drawLive();traps.visible=done&&!!S.ov.copeaux;halos.visible=done&&!!S.ov.halos;trails.visible=!!S.ov.trajets;
+  fluid.material=S.ov.vitesses?mFS:mFB;
+  stepCam(dt);renderer.render(scene,camera);
+  ePhase.textContent=done?(cf.pieges?`Carte : ${cf.pieges} copeaux restés, zones en rouge`:'Carte : aucun copeau resté'):ph.name;
+  eProg.style.width=(clamp(S.t/len,0,1)*400).toFixed(1)+'px';eTime.textContent=`${fx(Math.min(S.t,len),2)} s simulées · ${S.speed<1?'ralenti ×'+Math.round(1/S.speed):'temps réel'}`;
+  B.play.innerHTML=S.play?'❚❚ &nbsp;Pause':'▶ &nbsp;Lecture';B.slow.classList.toggle('on',S.speed<1);B.fast.classList.toggle('on',S.speed>=1);
+  for(const[k]of GR.cam)B['cam_'+k].classList.toggle('on',S.cam===k);for(const[k]of GR.ov)B['ov_'+k].classList.toggle('on',!!S.ov[k]);
+  chip.classList.toggle('on',S.auto);chip.innerHTML=S.auto?'<i></i>VISITE AUTOMATIQUE · CLIQUER POUR PRENDRE LA MAIN':'▶ REPRENDRE LA VISITE';
+}
+setCfg(0);camera.position.set(-400,330,580);
+if(window.__rec){window.__frame=frame;window.__S=S;window.__set=setCfg;window.__ready=true;frame(0.001);}
+else{let last=performance.now();const loop=n=>{const dt=Math.min(0.05,(n-last)/1000);last=n;frame(dt);requestAnimationFrame(loop);};requestAnimationFrame(loop);}
+</script>
+</body>
+</html>

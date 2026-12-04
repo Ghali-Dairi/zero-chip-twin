@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Culasse live : Bouclier Inside-Out</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#16181b;--mute:#8b8f95;--faint:#c9cdd3;--line:#e1e3e6;--red:#d6182b;--blue:#1570d6;--grey:#9aa1ab}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#ecedef;overflow:hidden}
+#app{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0;background:linear-gradient(#f3f4f6,#e3e5e9)}
+#gl{position:absolute;inset:0;width:1600px;height:900px;display:block;touch-action:none;cursor:grab}
+#gl.drag{cursor:grabbing}
+.ui{position:absolute;inset:0;font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:11px;pointer-events:none}
+.ui>*{position:absolute}
+.cp{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;white-space:nowrap;font-weight:500}
+.mu{color:var(--mute)}
+.pn{background:rgba(255,255,255,.88);border:1px solid var(--line)}
+.tb{display:flex;align-items:center;justify-content:center;height:21px;border:1px solid #d3d6da;background:#fff;font-weight:600;font-size:9.2px;letter-spacing:1.2px;white-space:nowrap;pointer-events:auto;cursor:pointer;text-transform:uppercase}
+.tb:hover{filter:brightness(.95)}
+.tb.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tb.red{background:var(--red);color:#fff;border-color:var(--red)}
+.hit{pointer-events:auto;cursor:pointer}
+.hit.ew{cursor:ew-resize}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.tourchip{left:800px;top:62px;transform:translateX(-50%);display:flex;align-items:center;gap:7px;height:23px;padding:0 12px;border:1px solid var(--line);background:rgba(255,255,255,.95);font-weight:600;font-size:9.4px;letter-spacing:1.3px;white-space:nowrap;cursor:pointer;pointer-events:auto}
+.tourchip i{display:block;width:6px;height:6px;border-radius:50%;background:var(--red)}
+.tourchip.on i{animation:blink 1.2s steps(2) infinite}
+@keyframes blink{50%{opacity:.15}}
+.ring{width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid var(--red);opacity:0}
+.cur{left:0;top:0;display:none}
+.co{position:absolute;font-size:11.5px;font-weight:600;white-space:nowrap;background:rgba(255,255,255,.9);padding:2px 7px;border:1px solid var(--line)}
+.co small{display:block;font-weight:500;font-size:8.6px;letter-spacing:1.3px;color:var(--mute);text-transform:uppercase}
+.turn{position:fixed;left:0;right:0;bottom:14px;text-align:center;font:600 12px/1.4 'JetBrains Mono',monospace;letter-spacing:1px;color:var(--mute);text-transform:uppercase;display:none}
+@media (orientation:portrait) and (max-width:820px){.turn{display:block}}
+.fail{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font:500 16px Inter,sans-serif;color:var(--mute)}
+</style>
+</head>
+<body>
+<div id="app"><canvas id="gl" tabindex="0" aria-label="Simulation 3D : surfaçage du plan de joint d'une culasse, copeaux et liquide de coupe aux orifices du circuit d'eau"></canvas><div class="fail" id="fail">La vue 3D n'a pas pu démarrer dans ce navigateur.</div></div>
+<div class="turn">Tournez le téléphone pour voir toute la console</div>
+<script>window.STL=/*STL_DATA*/{};window.PATHS=/*PATHS*/{};</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
+
+const W=1600,HH=900,C={ink:'#16181b',mute:'#8b8f95',faint:'#c9cdd3',line:'#e1e3e6',red:'#d6182b',blue:'#1570d6',grey:'#9aa1ab'};
+const app=document.getElementById('app'),canvas=document.getElementById('gl');
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+let seed=20261125;const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+const rr=(a,b)=>a+(b-a)*rnd();
+
+/* ---------- model constants (mm, machining attitude: fire deck up) ---------- */
+const DECK=128,G=9810,PR=5.5,CUTY=window.PATHS.cutY,PORTS=window.PATHS.ports,FLOW=window.PATHS.flow,SINK=window.PATHS.sink;
+const AREA=PORTS.length*Math.PI*PR*PR/100;            // cm2 of open port area
+const MJ=[[0,1.83],[0.05,1.83],[0.1,1.83],[0.2,0],[0.3,0],[0.5,0],[1,0]];   // MuJoCo: % of 1,200 chips ending in the jacket
+const PLAY=[1/20,1/10,1/6,1/3,1];
+
+/* ---------- geometry ---------- */
+function stlTris(name){const bin=atob(window.STL[name]);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  const dv=new DataView(u.buffer),n=dv.getUint32(80,true),p=new Float32Array(n*9);let o=84;for(let i=0;i<n;i++){for(let k=0;k<9;k++)p[i*9+k]=dv.getFloat32(o+12+k*4,true);o+=50;}return p;}
+function plain(name){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(stlTris(name),3));return toCreasedNormals(g,0.7);}
+function headGeo(name){
+  const p=stlTris(name),n=p.length/9,cls=[[],[],[]],a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),nn=new THREE.Vector3();
+  for(let i=0;i<n;i++){a.fromArray(p,i*9);b.fromArray(p,i*9+3);c.fromArray(p,i*9+6);nn.subVectors(b,a).cross(c.clone().sub(a)).normalize();
+    const zmin=Math.min(a.z,b.z,c.z),ymax=Math.max(a.y,b.y,c.y);let k=0;
+    if(nn.z>0.95&&zmin>DECK-0.2)k=1;else if(nn.y<-0.95&&Math.abs(ymax-CUTY)<0.2)k=2;
+    for(let j=0;j<9;j++)cls[k].push(p[i*9+j]);}
+  const all=new Float32Array(cls[0].length+cls[1].length+cls[2].length);all.set(cls[0],0);all.set(cls[1],cls[0].length);all.set(cls[2],cls[0].length+cls[1].length);
+  let g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(all,3));g=toCreasedNormals(g,0.7);
+  const pos=g.getAttribute('position'),nor=g.getAttribute('normal'),uv=new Float32Array(pos.count*2),v0=cls[0].length/3,v1=v0+cls[1].length/3;
+  for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+    if(i<v0){const ax=Math.abs(nor.getX(i)),ay=Math.abs(nor.getY(i)),az=Math.abs(nor.getZ(i));if(az>=ax&&az>=ay){uv[i*2]=x/70;uv[i*2+1]=y/70;}else if(ax>=ay){uv[i*2]=y/70;uv[i*2+1]=z/70;}else{uv[i*2]=x/70;uv[i*2+1]=z/70;}}
+    else if(i<v1){uv[i*2]=x/330+0.5;uv[i*2+1]=y/190+0.5;}else{uv[i*2]=x/18;uv[i*2+1]=z/18;}}
+  g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.addGroup(0,v0,0);g.addGroup(v0,v1-v0,1);g.addGroup(v1,pos.count-v1,2);return g;}
+function canvasTex(w,h,draw){const cv=document.createElement('canvas');cv.width=w;cv.height=h;draw(cv.getContext('2d'),w,h);const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;}
+const castTex=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#8c8c8c';x.fillRect(0,0,w,h);for(let i=0;i<5200;i++){const s=rr(0.6,2.6),v=Math.floor(rr(70,205));x.fillStyle=`rgba(${v},${v},${v},${rr(0.25,0.7)})`;x.beginPath();x.arc(rr(0,w),rr(0,h),s,0,7);x.fill();}});
+const millTex=canvasTex(1024,512,(x,w,h)=>{x.fillStyle='#dfe3e7';x.fillRect(0,0,w,h);for(let cx=-200;cx<w+200;cx+=3.2){x.strokeStyle=`rgba(120,132,144,${rr(0.10,0.32)})`;x.beginPath();x.arc(cx,h/2,190,-Math.PI/2,Math.PI/2);x.stroke();}});millTex.colorSpace=THREE.SRGBColorSpace;
+const hatchTex=canvasTex(64,64,(x,w,h)=>{x.fillStyle='#eef0f2';x.fillRect(0,0,w,h);x.strokeStyle='#8a94a0';x.lineWidth=2.2;for(let i=-64;i<128;i+=16){x.beginPath();x.moveTo(i,64);x.lineTo(i+64,0);x.stroke();}});hatchTex.colorSpace=THREE.SRGBColorSpace;
+
+/* ---------- renderer / scene ---------- */
+let renderer;try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:!!window.__rec});}catch(e){document.getElementById('fail').style.display='flex';throw e;}
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),0.04).texture;
+const camera=new THREE.PerspectiveCamera(30,W/HH,20,8000);
+const sun=new THREE.DirectionalLight(0xffffff,2.0);sun.position.set(-340,640,420);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-460,right:460,top:460,bottom:-460,near:100,far:1700});sun.shadow.bias=-0.0006;sun.shadow.normalBias=1.2;
+scene.add(sun,new THREE.HemisphereLight(0xffffff,0xa9b4be,0.75));
+const root=new THREE.Group();root.rotation.x=-Math.PI/2;scene.add(root);
+const M={cast:new THREE.MeshStandardMaterial({color:0xc6ccd2,metalness:0.3,roughness:0.66,envMapIntensity:1.3,roughnessMap:castTex,bumpMap:castTex,bumpScale:1.4}),
+  mill:new THREE.MeshStandardMaterial({color:0xf2f4f6,metalness:0.55,roughness:0.28,envMapIntensity:1.5,map:millTex}),
+  hatch:new THREE.MeshStandardMaterial({color:0xffffff,metalness:0.05,roughness:0.85,map:hatchTex}),
+  glass:new THREE.MeshPhysicalMaterial({color:0xc4ced7,metalness:0.1,roughness:0.15,transparent:true,opacity:0.2,depthWrite:false,side:THREE.DoubleSide}),
+  fluid:new THREE.MeshPhysicalMaterial({color:0x1795e2,roughness:0.08,transparent:true,opacity:0.3,depthWrite:false,clearcoat:1}),
+  steel:new THREE.MeshStandardMaterial({color:0x8a929b,metalness:0.8,roughness:0.3,envMapIntensity:1.6}),
+  dark:new THREE.MeshStandardMaterial({color:0x2a2e35,metalness:0.5,roughness:0.4,envMapIntensity:1.4}),
+  anod:new THREE.MeshStandardMaterial({color:0x1d4f91,metalness:0.55,roughness:0.34,envMapIntensity:1.5}),
+  rubber:new THREE.MeshStandardMaterial({color:0x15171a,roughness:0.82}),
+  plate:new THREE.MeshStandardMaterial({color:0x6b7684,metalness:0.4,roughness:0.55,envMapIntensity:1.3}),
+  insert:new THREE.MeshStandardMaterial({color:0xe0b23c,metalness:0.6,roughness:0.3,envMapIntensity:1.5})};
+const mesh=(g,m,sh)=>{const o=new THREE.Mesh(g,m);o.castShadow=sh!==false;o.receiveShadow=true;return o;};
+const hg={cut:headGeo('head_cut'),full:headGeo('head_full')};
+const bodyCut=mesh(hg.cut,[M.cast,M.mill,M.hatch]),bodyFull=mesh(hg.full,[M.cast,M.mill,M.hatch]),bodyGlass=mesh(hg.full,[M.glass,M.glass,M.glass],false);bodyGlass.renderOrder=3;
+const fluidCut=mesh(plain('fluid_cut'),M.fluid,false),fluidFull=mesh(plain('fluid_full'),M.fluid,false);fluidCut.renderOrder=fluidFull.renderOrder=2;
+root.add(bodyCut,bodyFull,bodyGlass,fluidCut,fluidFull);
+const box=(w,d,h,m)=>mesh(new THREE.BoxGeometry(w,d,h),m);
+const cylZ=(r1,r2,h,m,seg=40)=>{const o=mesh(new THREE.CylinderGeometry(r1,r2,h,seg),m);o.rotation.x=Math.PI/2;return o;};
+const cylX=(r,h,m,seg=36)=>{const o=mesh(new THREE.CylinderGeometry(r,r,h,seg),m);o.rotation.z=Math.PI/2;return o;};
+const plate=box(600,270,24,M.plate);plate.position.set(80,0,-12);root.add(plate);
+for(const[x,y]of[[-150,-110],[150,-110],[-150,110],[150,110]]){const c=cylZ(11,11,40,M.steel,24);c.position.set(x,y,20);root.add(c);}
+const rail=box(160,64,9,M.steel);rail.position.set(270,34,4.5);root.add(rail);
+/* Shield nozzle on the outlet boss: axis +x at y=34 (flipped: -34 -> we keep model y'), z=78 */
+const NZ={y:-34,z:78};rail.position.y=NZ.y;
+const noz=new THREE.Group();root.add(noz);
+{const seal=cylX(25,7,M.rubber);seal.position.set(174.5,NZ.y,NZ.z);const b1=cylX(23,58,M.anod);b1.position.set(207,NZ.y,NZ.z);const fl=cylX(36,8,M.anod);fl.position.set(216,NZ.y,NZ.z);
+ const tail=cylX(15,44,M.steel);tail.position.set(258,NZ.y,NZ.z);const car=box(56,60,NZ.z-32,M.anod);car.position.set(214,NZ.y,(NZ.z-23)/2+4.5);
+ const hose=mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(276,NZ.y,NZ.z),new THREE.Vector3(322,NZ.y,NZ.z),new THREE.Vector3(356,NZ.y-22,56),new THREE.Vector3(372,NZ.y-76,18),new THREE.Vector3(378,NZ.y-140,-6)]),40,10,14,false),M.rubber);
+ noz.add(seal,b1,fl,tail,car,hose);}
+const mill=new THREE.Group();root.add(mill);const cutter=new THREE.Group();mill.add(cutter);
+{const d=cylZ(62.5,62.5,26,M.dark,56);d.position.z=13;const ar=cylZ(24,24,70,M.steel);ar.position.z=61;cutter.add(d,ar);
+ for(let i=0;i<10;i++){const a=i*Math.PI/5,ins=box(13,6,11,M.insert);ins.position.set(59*Math.cos(a),59*Math.sin(a),3.6);ins.rotation.z=a;cutter.add(ins);}
+ const sp=cylZ(54,46,150,M.plate,48);sp.position.z=171;mill.add(sp);}
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(5000,5000),new THREE.ShadowMaterial({opacity:0.18}));floor.position.z=-24.2;floor.receiveShadow=true;root.add(floor);
+
+/* ---------- particles ---------- */
+const NC=520,NW=900,dummy=new THREE.Object3D();
+const chipGeo=new THREE.TorusGeometry(2.7,0.62,5,9,Math.PI*1.35);chipGeo.scale(1,1,2.3);
+const chips=new THREE.InstancedMesh(chipGeo,new THREE.MeshStandardMaterial({color:0xe2242f,metalness:0.5,roughness:0.32,emissive:0x7a0a10,emissiveIntensity:0.5}),NC);
+const drops=new THREE.InstancedMesh(new THREE.SphereGeometry(2.0,10,8),new THREE.MeshStandardMaterial({color:0x2a8fe8,roughness:0.12,emissive:0x0b4a90,emissiveIntensity:0.55}),NW);
+chips.castShadow=true;chips.frustumCulled=drops.frustumCulled=false;root.add(chips,drops);
+const Cp={p:new Float32Array(NC*3),v:new Float32Array(NC*3),st:new Uint8Array(NC),life:new Float32Array(NC),b:new Uint8Array(NC),ej:new Uint8Array(NC),e:new Float32Array(NC),pk:new Int16Array(NC),pj:new Int16Array(NC),pi:new Int16Array(NC),sp:new Float32Array(NC)};
+const Wp={p:new Float32Array(NW*3),v:new Float32Array(NW*3),st:new Uint8Array(NW),life:new Float32Array(NW),pk:new Int16Array(NW),pj:new Int16Array(NW),pi:new Int16Array(NW),sp:new Float32Array(NW),o:new Float32Array(NW*3)};
+const S={mode:'today',vT:0.5,v:0,play:2,paused:false,cam:'hero',cut:'coupe',ov:{reperes:1,copeaux:1,liquide:1,graphes:1},track:1,T:0,simT:0,xph:0,xc:0,dock:1,
+  trapped:0,pushed:0,landed:0,inP:new Array(PORTS.length).fill(0),outP:new Array(PORTS.length).fill(0),hist:[],histT:0,hidden:false};
+let cPtr=0,wPtr=0,accC=0,accW=0,stuck=[];
+const nearPort=(x,y,max)=>{let k=-1,best=max*max;for(let i=0;i<PORTS.length;i++){const dx=PORTS[i][0]-x,dy=PORTS[i][1]-y,d=dx*dx+dy*dy;if(d<best){best=d;k=i;}}return k;};
+const freeC=()=>{for(let n=0;n<NC;n++){const i=(cPtr+n)%NC;if(Cp.st[i]===0){cPtr=i+1;return i;}}return-1;};
+const freeW=()=>{for(let n=0;n<NW;n++){const i=(wPtr+n)%NW;if(Wp.st[i]===0){wPtr=i+1;return i;}}return-1;};
+const vSink=e=>167*Math.sqrt(e);                       // mm/s, flake of thickness e (mm) sinking flat in coolant
+function spawnChip(){const i=freeC();if(i<0)return;const a=i*3,th=rr(0,6.2832),cs=Math.cos(th),sn=Math.sin(th);
+  const px=S.xc+62*cs,py=62*sn,pz=DECK+3;Cp.p[a]=px;Cp.p[a+1]=py;Cp.p[a+2]=pz;Cp.st[i]=1;Cp.b[i]=0;Cp.ej[i]=0;Cp.e[i]=rr(0.2,1.0);
+  const near=[];for(let k=0;k<PORTS.length;k++)if(Math.abs(PORTS[k][0]-S.xc)<110)near.push(k);
+  if(near.length&&rnd()<0.2){const k=near[Math.floor(rnd()*near.length)],T=rr(0.22,0.4);Cp.v[a]=(PORTS[k][0]+rr(-3,3)-px)/T;Cp.v[a+1]=(PORTS[k][1]+rr(-3,3)-py)/T;Cp.v[a+2]=(DECK-pz+0.5*G*T*T)/T;}
+  else{const vr=rr(500,1700),vt=900;Cp.v[a]=cs*vr-sn*vt;Cp.v[a+1]=sn*vr+cs*vt;Cp.v[a+2]=rr(700,2100);}}
+function stepChips(dt){const vout=S.mode==='inside'&&S.dock<0.1?S.v*1000:0,filled=S.mode==='inside'&&S.dock<0.1;
+  for(let i=0;i<NC;i++){const s=Cp.st[i];if(!s)continue;const a=i*3;
+    if(s===1){Cp.v[a+2]-=G*dt;Cp.p[a]+=Cp.v[a]*dt;Cp.p[a+1]+=Cp.v[a+1]*dt;Cp.p[a+2]+=Cp.v[a+2]*dt;const x=Cp.p[a],y=Cp.p[a+1];
+      if(Cp.p[a+2]<=DECK&&Cp.v[a+2]<0&&Math.abs(x)<165&&Math.abs(y)<95&&Cp.p[a+2]>DECK-60){
+        const k=Cp.ej[i]?-1:nearPort(x,y,PR+1.8);
+        if(k>=0){S.landed++;
+          if(filled&&vout>1.15*vSink(Cp.e[i])){const th=rr(0,6.2832);Cp.v[a]=Math.cos(th)*rr(250,600);Cp.v[a+1]=Math.sin(th)*rr(250,600);Cp.v[a+2]=rr(700,1100)+vout;Cp.p[a+2]=DECK+1;Cp.ej[i]=1;S.pushed++;S.outP[k]++;}
+          else{Cp.st[i]=2;Cp.pk[i]=k;Cp.pj[i]=Math.floor(rnd()*SINK[k].length);Cp.pi[i]=1;Cp.p[a]=PORTS[k][0];Cp.p[a+1]=PORTS[k][1];
+            Cp.sp[i]=filled?Math.max(18,vSink(Cp.e[i])-vout*0.8):rr(700,1000);S.trapped++;S.inP[k]++;}}
+        else if(Cp.b[i]<1){if(!Cp.ej[i])S.landed++;Cp.b[i]++;Cp.p[a+2]=DECK;Cp.v[a+2]*=-0.28;Cp.v[a]*=0.5;Cp.v[a+1]*=0.5;}
+        else{Cp.st[i]=5;Cp.life[i]=0.22;Cp.p[a+2]=DECK+0.9;}}
+      if(Cp.p[a+2]<-70)Cp.st[i]=0;}
+    else if(s===2){const path=SINK[Cp.pk[i]][Cp.pj[i]];let left=Cp.sp[i]*dt;
+      while(left>0&&Cp.st[i]===2){const t=path[Cp.pi[i]],dx=t[0]-Cp.p[a],dy=t[1]-Cp.p[a+1],dz=t[2]-Cp.p[a+2],l=Math.hypot(dx,dy,dz);
+        if(l<=left){Cp.p[a]=t[0];Cp.p[a+1]=t[1];Cp.p[a+2]=t[2];left-=l;if(++Cp.pi[i]>=path.length){Cp.st[i]=4;stuck.push(i);if(stuck.length>230)Cp.st[stuck.shift()]=0;}}
+        else{const q=left/l;Cp.p[a]+=dx*q;Cp.p[a+1]+=dy*q;Cp.p[a+2]+=dz*q;left=0;}}}
+    else if(s===5){Cp.life[i]-=dt;if(Cp.life[i]<=0)Cp.st[i]=0;}}}
+function spawnDrop(){const i=freeW();if(i<0)return;const a=i*3;
+  if(S.mode==='today'||S.dock>0.1){Wp.st[i]=1;Wp.p[a]=S.xc+rr(-66,66);Wp.p[a+1]=rr(-78,78);Wp.p[a+2]=DECK+rr(20,40);Wp.v[a]=0;Wp.v[a+1]=0;Wp.v[a+2]=-900;}
+  else{const k=Math.floor(rnd()*PORTS.length);Wp.st[i]=10;Wp.pk[i]=k;Wp.pi[i]=1;Wp.sp[i]=(260+900*S.v)*rr(0.8,1.2);const f=FLOW[k][0];
+    Wp.o[a]=rr(-3,3);Wp.o[a+1]=rr(-3,3);Wp.o[a+2]=rr(-3,3);Wp.p[a]=f[0]+rr(0,40);Wp.p[a+1]=f[1];Wp.p[a+2]=f[2];}}
+function stepDrops(dt){const vout=S.v*1000;
+  for(let i=0;i<NW;i++){const s=Wp.st[i];if(!s)continue;const a=i*3;
+    if(s===1){Wp.p[a+2]+=Wp.v[a+2]*dt;Wp.v[a+2]-=G*dt;if(Wp.p[a+2]<=DECK+1.5){Wp.p[a+2]=DECK+1.5;const k=nearPort(Wp.p[a],Wp.p[a+1],48);
+        if(k>=0&&rnd()<0.8){Wp.st[i]=2;Wp.pk[i]=k;}else{Wp.st[i]=5;const sg=Wp.p[a+1]<0?-1:1;Wp.v[a]=rr(-150,150);Wp.v[a+1]=sg*rr(500,900);Wp.v[a+2]=0;}}}
+    else if(s===2){const k=Wp.pk[i],dx=PORTS[k][0]-Wp.p[a],dy=PORTS[k][1]-Wp.p[a+1],l=Math.hypot(dx,dy);
+      if(l<2.5){Wp.st[i]=3;Wp.pj[i]=Math.floor(rnd()*SINK[k].length);Wp.pi[i]=1;Wp.life[i]=rr(0.25,0.5);}else{const q=520*dt/l;Wp.p[a]+=dx*q;Wp.p[a+1]+=dy*q;}}
+    else if(s===3){const path=SINK[Wp.pk[i]][Wp.pj[i]],t=path[Wp.pi[i]],dx=t[0]-Wp.p[a],dy=t[1]-Wp.p[a+1],dz=t[2]-Wp.p[a+2],l=Math.hypot(dx,dy,dz),stp=650*dt;
+      if(l<=stp){Wp.p[a]=t[0];Wp.p[a+1]=t[1];Wp.p[a+2]=t[2];if(++Wp.pi[i]>=path.length)Wp.st[i]=4;}else{const q=stp/l;Wp.p[a]+=dx*q;Wp.p[a+1]+=dy*q;Wp.p[a+2]+=dz*q;}}
+    else if(s===4){Wp.life[i]-=dt;if(Wp.life[i]<=0)Wp.st[i]=0;}
+    else if(s===5){Wp.p[a]+=Wp.v[a]*dt;Wp.p[a+1]+=Wp.v[a+1]*dt;if(Math.abs(Wp.p[a+1])>96||Math.abs(Wp.p[a])>166){Wp.v[a+2]-=G*dt;Wp.p[a+2]+=Wp.v[a+2]*dt;}if(Wp.p[a+2]<-22)Wp.st[i]=0;}
+    else if(s===10){const path=FLOW[Wp.pk[i]];let left=Wp.sp[i]*dt;
+      while(left>0&&Wp.st[i]===10){const t=path[Wp.pi[i]],dx=t[0]-Wp.p[a],dy=t[1]-Wp.p[a+1],dz=t[2]-Wp.p[a+2],l=Math.hypot(dx,dy,dz);
+        if(l<=left){Wp.p[a]=t[0];Wp.p[a+1]=t[1];Wp.p[a+2]=t[2];left-=l;if(++Wp.pi[i]>=path.length){Wp.st[i]=11;const th=rr(0,6.2832),vr=rr(60,260);Wp.v[a]=Math.cos(th)*vr;Wp.v[a+1]=Math.sin(th)*vr;Wp.v[a+2]=Math.max(120,vout)*rr(0.85,1.15);Wp.o[a]=Wp.o[a+1]=Wp.o[a+2]=0;}}
+        else{const q=left/l;Wp.p[a]+=dx*q;Wp.p[a+1]+=dy*q;Wp.p[a+2]+=dz*q;left=0;}}}
+    else if(s===11){Wp.v[a+2]-=G*dt;Wp.p[a]+=Wp.v[a]*dt;Wp.p[a+1]+=Wp.v[a+1]*dt;Wp.p[a+2]+=Wp.v[a+2]*dt;
+      if(Wp.p[a+2]<=DECK+1.5&&Wp.v[a+2]<0){Wp.p[a+2]=DECK+1.5;Wp.st[i]=5;const sg=Wp.p[a+1]<0?-1:1;Wp.v[a]*=0.6;Wp.v[a+1]=sg*rr(500,900);Wp.v[a+2]=0;}}}}
+function sim(dtWall){
+  const k=PLAY[S.play],dt=dtWall*k;S.simT+=dt;S.xph+=dtWall*0.42;S.xc=104*Math.sin(S.xph);
+  S.dock+=((S.mode==='inside'?0:1)-S.dock)*Math.min(1,dtWall*3);S.v+=((S.mode==='inside'?S.vT:0)-S.v)*Math.min(1,dtWall*2.5);
+  const n=Math.max(1,Math.ceil(dt/0.004)),h=dt/n;
+  for(let s=0;s<n;s++){accC+=h*330;while(accC>=1){accC--;spawnChip();}
+    accW+=h*((S.mode==='today'||S.dock>0.1)?620:(S.dock<0.1?300+2200*S.v:0));while(accW>=1){accW--;spawnDrop();}
+    stepChips(h);stepDrops(h);}
+  S.histT+=dtWall;if(S.histT>0.5){S.histT=0;S.hist.push([S.trapped,S.pushed]);if(S.hist.length>70)S.hist.shift();}}
+function resetSim(){Cp.st.fill(0);Wp.st.fill(0);stuck=[];S.trapped=S.pushed=S.landed=0;S.inP.fill(0);S.outP.fill(0);S.hist=[];accC=accW=0;}
+function drawParticles(){const cutOn=S.cut==='coupe';
+  for(let i=0;i<NC;i++){const s=Cp.st[i],a=i*3;let sc=s&&S.ov.copeaux?1:0;if(s===5)sc*=Math.min(1,Cp.life[i]*8);
+    if(cutOn&&s&&Cp.p[a+1]<CUTY-0.4&&Cp.p[a+2]<DECK)sc=0;if(S.cut==='plein'&&s&&Cp.p[a+2]<DECK-0.5)sc=0;
+    dummy.position.set(Cp.p[a],Cp.p[a+1],Cp.p[a+2]);const mv=(s===1||s===2)?S.simT*55:0;dummy.rotation.set(i*1.7+mv,i*0.9+mv*0.7,i*2.3);dummy.scale.setScalar(sc*1.25);dummy.updateMatrix();chips.setMatrixAt(i,dummy.matrix);}
+  chips.instanceMatrix.needsUpdate=true;dummy.rotation.set(0,0,0);
+  for(let i=0;i<NW;i++){const s=Wp.st[i],a=i*3;let sc=s&&S.ov.liquide?1:0;if(s===4)sc*=Math.min(1,Wp.life[i]*4);
+    const x=Wp.p[a]+Wp.o[a],y=Wp.p[a+1]+Wp.o[a+1],z=Wp.p[a+2]+Wp.o[a+2];
+    if(cutOn&&s&&y<CUTY-0.4&&z<DECK)sc=0;if(S.cut==='plein'&&s&&z<DECK-0.5)sc=0;if(s===10&&x>172)sc=0;
+    dummy.position.set(x,y,z);dummy.scale.setScalar(sc);dummy.updateMatrix();drops.setMatrixAt(i,dummy.matrix);}
+  drops.instanceMatrix.needsUpdate=true;}
+
+/* ---------- cameras ---------- */
+const trackedPort=()=>PORTS[S.track];
+const CAMS={hero:()=>({p:[-560,470,900],t:[30,74,0]}),plan:()=>({p:[0,1150,90],t:[0,128,0]}),coupe:()=>({p:[20,120,930],t:[20,84,64]}),
+  orifice:()=>{const[px,py]=trackedPort();const z=-py,s=z>=0?1:-1;return{p:[px-130,300,z+s*300],t:[px,108,z]};},buse:()=>({p:[640,210,360],t:[205,78,34]})};
+const cam={p:new THREE.Vector3(-560,470,900),t:new THREE.Vector3(30,74,0)},orb={az:0,el:0,k:1};
+function stepCam(dt){const c=CAMS[S.cam](),f=1-Math.exp(-dt/0.35);cam.p.lerp(new THREE.Vector3(...c.p),f);cam.t.lerp(new THREE.Vector3(...c.t),f);
+  const off=cam.p.clone().sub(cam.t).multiplyScalar(orb.k);off.applyAxisAngle(new THREE.Vector3(0,1,0),orb.az);
+  const ax=new THREE.Vector3(0,1,0).cross(off).normalize();const el=clamp(orb.el,-0.9,0.9);off.applyAxisAngle(ax,-el);if(off.y<8)off.y=8;
+  camera.position.copy(cam.t).add(off);camera.lookAt(cam.t);}
+
+/* ---------- console (HUD) ---------- */
+const ui=document.createElement('div');ui.className='ui';app.appendChild(ui);
+const add=h=>{const t=document.createElement('template');t.innerHTML=h.trim();const e=t.content.firstChild;ui.appendChild(e);return e;};
+add(`<div style="left:35px;top:33px;width:43px;height:3px;background:${C.red}"></div>`);
+add(`<div style="left:35px;top:45px;font-size:25px;font-weight:700;letter-spacing:-.3px">Culasse <span style="color:${C.red}">·</span> Bouclier Inside-Out</div>`);
+add(`<div class="cp" style="left:35px;top:82px">3 cylindres &nbsp;•&nbsp; ${PORTS.length} orifices &nbsp;•&nbsp; surfaçage du plan de joint</div>`);
+const eV=add(`<div style="left:33px;top:102px;font-size:58px;font-weight:800;letter-spacing:-3px;color:${C.red};line-height:1"></div>`);
+add(`<div style="left:256px;top:142px;font-size:11px;font-weight:500">1,0</div>`);
+add(`<div style="left:35px;top:166px;width:247px;height:6px;border:1px solid ${C.faint};border-top:none"></div>`);
+add(`<div style="left:35px;top:174px;width:247px;height:9px;background:#e6e7e9"></div>`);
+const eVbar=add(`<div style="left:35px;top:174px;height:9px;background:${C.red}"></div>`);
+add(`<div class="cp mu" style="left:35px;top:189px">0</div>`);add(`<div class="cp" style="left:118px;top:189px">m/s en sortie d'orifice</div>`);
+add(`<div style="left:35px;top:207px;width:247px;height:1px;background:${C.faint}"></div>`);
+add(`<div style="left:35px;top:214px;font-size:13px;font-weight:500">Alimentation du circuit d'eau</div>`);
+const eStats=add(`<div style="left:35px;top:236px;width:247px;display:flex;justify-content:space-between"></div>`);
+add(`<div class="pn" style="left:35px;top:274px;width:247px;height:208px"></div>`);
+add(`<div class="cp" style="left:46px;top:286px;font-weight:700">Orifice en coupe</div>`);
+const eLive=add(`<div class="cp mu" style="right:1329px;top:286px"></div>`);
+const svgA=add(`<svg style="left:46px;top:303px" width="226" height="130"></svg>`);
+add(`<div style="left:46px;top:440px;width:226px;height:1px;background:${C.line}"></div>`);
+add(`<div class="mono" style="left:46px;top:447px;font-size:9.6px;color:${C.mute}">v chute = √(2·Δρ·g·e / (ρ·Cx))</div>`);
+add(`<div style="left:46px;top:462px;font-size:10px;color:${C.mute}">e <b style="color:${C.ink}">0,2 à 1</b> mm &nbsp;·&nbsp; v chute <b style="color:${C.ink}">0,08 à 0,17</b> m/s</div>`);
+add(`<div class="pn" style="left:35px;top:490px;width:247px;height:192px"></div>`);
+add(`<div class="cp" style="left:46px;top:502px;font-weight:700">Qui gagne à la porte ?</div>`);
+const svgB=add(`<svg style="left:46px;top:520px" width="226" height="118"></svg>`);
+add(`<div style="left:46px;top:644px;width:226px;height:1px;background:${C.line}"></div>`);
+const eVerdict=add(`<div class="cp" style="left:46px;top:654px;font-weight:700"></div>`);
+add(`<div class="pn" style="left:35px;top:774px;width:259px;height:111px"></div>`);
+const B={};
+B.pause=add(`<div class="tb red" style="left:45px;top:782px;width:70px;height:26px"></div>`);
+B.today=add(`<div class="tb" style="left:119px;top:782px;width:88px;height:26px">Aujourd'hui</div>`);
+B.inside=add(`<div class="tb" style="left:211px;top:782px;width:74px;height:26px">Inside-Out</div>`);
+add(`<div class="cp" style="left:45px;top:818px">Vitesse de sortie</div>`);const eVtxt=add(`<div class="cp" style="right:1316px;top:818px;font-weight:700"></div>`);
+const SL={x:46,w:238};
+add(`<div style="left:${SL.x}px;top:836px;width:${SL.w}px;height:2px;background:#d9dce0"></div>`);const kV=add(`<div style="top:831px;width:9px;height:11px;margin-left:-4.5px;background:${C.red}"></div>`);
+add(`<div class="cp" style="left:45px;top:851px">Lecture</div>`);const ePlay=add(`<div class="cp" style="right:1316px;top:851px;font-weight:700"></div>`);
+add(`<div style="left:${SL.x}px;top:869px;width:${SL.w}px;height:2px;background:#d9dce0"></div>`);const kP=add(`<div style="top:864px;width:9px;height:11px;margin-left:-4.5px;background:${C.red}"></div>`);
+add(`<div class="cp" style="left:560px;top:34px;display:flex;gap:18px">${[['Copeaux',C.red],['Liquide de coupe',C.blue],['Aluminium brut',C.grey],['Plan de coupe','#b9c0c8']].map(([t,c])=>`<span><i style="display:inline-block;width:15px;height:2.6px;background:${c};vertical-align:middle;margin-right:6px"></i>${t}</span>`).join('')}</div>`);
+add(`<div class="pn" style="left:1318px;top:36px;width:245px;height:209px"></div>`);
+add(`<div class="cp" style="left:1329px;top:47px">Procédé</div>`);const eClock=add(`<div class="cp mu" style="right:48px;top:47px"></div>`);
+const eMode=add(`<div style="left:1329px;top:61px;font-size:24px;font-weight:700"></div>`);const ePhases=add(`<div style="left:1329px;top:97px"></div>`);
+add(`<div style="left:1329px;top:165px;width:224px;height:1px;background:${C.line}"></div>`);
+const eTrap=add(`<div style="left:1328px;top:173px;font-size:38px;font-weight:800;letter-spacing:-1.6px;color:${C.red};line-height:1"></div>`);
+const eTrapL=add(`<div style="top:176px;font-size:10px;font-weight:600;letter-spacing:1px;line-height:1.4;text-transform:uppercase">copeaux<br><span style="color:${C.mute};letter-spacing:1.4px">piégés</span></div>`);
+const ePush=add(`<div style="right:48px;top:176px;text-align:right;font-size:10px;font-weight:600;letter-spacing:1px;line-height:1.4;text-transform:uppercase"></div>`);
+add(`<div style="left:1329px;top:228px;width:224px;height:5px;background:#e6e7e9"></div>`);const eShare=add(`<div style="left:1329px;top:228px;height:5px;background:${C.red}"></div>`);
+add(`<div class="pn" data-g style="left:1318px;top:252px;width:245px;height:184px"></div>`);
+add(`<div class="cp" data-g style="left:1329px;top:263px;font-weight:700">Copeaux entrés / vitesse</div>`);
+add(`<div class="cp mu" data-g style="left:1329px;top:278px;font-size:9px">MuJoCo · 1 200 copeaux par point</div>`);
+const svgC=add(`<svg data-g style="left:1326px;top:296px" width="232" height="135"></svg>`);
+add(`<div class="pn" data-g style="left:1318px;top:443px;width:245px;height:150px"></div>`);
+add(`<div class="cp" data-g style="left:1329px;top:455px;font-weight:700">En direct</div>`);const eRate=add(`<div class="cp mu" data-g style="right:48px;top:455px"></div>`);
+const svgD=add(`<svg data-g style="left:1326px;top:470px" width="232" height="120"></svg>`);
+add(`<div class="pn" style="left:1296px;top:712px;width:268px;height:173px"></div>`);
+const GROUPS={cam:[['hero','Hero'],['plan','Plan'],['coupe','Profil'],['orifice','Orifice'],['buse','Buse']],cut:[['coupe','Coupe'],['verre','Verre'],['plein','Plein']],ov:[['reperes','Repères'],['copeaux','Copeaux'],['liquide','Liquide'],['graphes','Graphes']]};
+const group=(label,list,y,pre)=>{add(`<div class="cp mu" style="left:1305px;top:${y}px">${label}</div>`);let x=1305,yy=y+16;list.forEach(([k,t])=>{const w=Math.round(t.length*6.2+14);if(x+w>1556){x=1305;yy+=25;}B[pre+k]=add(`<div class="tb" style="left:${x}px;top:${yy}px;width:${w}px">${t}</div>`);x+=w+4;});};
+group('Caméra',GROUPS.cam,720,'cam_');group('Écorché',GROUPS.cut,772,'cut_');group('Calques',GROUPS.ov,824,'ov_');
+add(`<div class="cp mu" style="left:0;right:0;top:793px;text-align:center"><span style="color:${C.ink}">Orifices du plan de joint</span> &nbsp;— &nbsp;cliquer pour suivre</div>`);
+const svgP=add(`<svg style="left:620px;top:812px" width="360" height="40"></svg>`);
+const eCap=add(`<div class="cp mu" style="left:0;right:0;top:855px;text-align:center"></div>`);
+add(`<div class="cp" style="left:0;right:0;top:875px;text-align:center;color:${C.faint}">Glisser pour tourner &nbsp;·&nbsp; molette pour zoomer &nbsp;·&nbsp; H masque l'habillage</div>`);
+const svgCo=add(`<svg data-co style="inset:0;overflow:visible" width="1600" height="900"></svg>`);const divCo=add(`<div data-co style="inset:0"></div>`);
+const ring=add(`<div class="ring"></div>`);const cur=add(`<div class="cur"><svg width="22" height="22" viewBox="0 0 34 34"><path d="M4 3 L30 13.5 L17.5 17.5 L13.5 30 Z" fill="#111" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg></div>`);
+const chip=add(`<div class="tourchip"></div>`);
+const portSpot=i=>[620+26+i*44,812+16];
+const hitV=add(`<div class="hit ew" style="left:${SL.x-8}px;top:825px;width:${SL.w+16}px;height:22px"></div>`),hitP=add(`<div class="hit ew" style="left:${SL.x-8}px;top:858px;width:${SL.w+16}px;height:22px"></div>`);
+const hitC=add(`<div class="hit ew" data-g style="left:1340px;top:300px;width:212px;height:118px"></div>`);
+const portHits=PORTS.map((_,i)=>{const[x,y]=portSpot(i);return add(`<div class="hit" style="left:${x-15}px;top:${y-15}px;width:30px;height:30px;border-radius:50%"></div>`);});
+const labels=[{k:'Fraise à surfacer',s:'6 000 tr/min · ralenti',at:()=>[S.xc-40,-62,DECK+26],d:[-150,-70]},{k:'Orifice du circuit d\'eau',s:'Ø 11 mm',at:()=>[trackedPort()[0],trackedPort()[1],DECK+2],d:[70,-96]},
+  {k:'Circuit d\'eau',s:'vide aujourd\'hui · alimenté avec le bouclier',at:()=>[-60,CUTY,84],d:[-190,96]},{k:'Buse Shield',s:'0,3 à 1 bar · liquide filtré',at:()=>[214+S.dock*58,NZ.y,NZ.z+24],d:[40,-84]}];
+const labEls=labels.map(l=>{const e=add(`<div class="co">${l.k}<small>${l.s}</small></div>`);divCo.appendChild(e);return e;});
+const fx=(n,d=2)=>n.toFixed(d).replace('.',',');
+const tmp=new THREE.Vector3();
+const proj=p=>{tmp.set(p[0],p[1],p[2]).applyMatrix4(root.matrixWorld).project(camera);return[(tmp.x*0.5+0.5)*W,(-tmp.y*0.5+0.5)*HH,tmp.z];};
+let uiT=0;
+function drawUI(dt){
+  const v=S.v,inside=S.mode==='inside',docked=S.dock<0.1;
+  eV.textContent=fx(v);eVbar.style.width=(clamp(v,0,1)*247).toFixed(1)+'px';
+  eVtxt.textContent=fx(S.vT)+' m/s';kV.style.left=(SL.x+S.vT*SL.w).toFixed(1)+'px';
+  ePlay.textContent=PLAY[S.play]>=1?'1× vitesse':`1 / ${Math.round(1/PLAY[S.play])} vitesse`;kP.style.left=(SL.x+S.play/(PLAY.length-1)*SL.w).toFixed(1)+'px';
+  B.pause.innerHTML=S.paused?'▶ &nbsp;Lecture':'❚❚ &nbsp;Pause';B.today.classList.toggle('on',!inside);B.inside.classList.toggle('on',inside);
+  for(const[k]of GROUPS.cam)B['cam_'+k].classList.toggle('on',S.cam===k);for(const[k]of GROUPS.cut)B['cut_'+k].classList.toggle('on',S.cut===k);for(const[k]of GROUPS.ov)B['ov_'+k].classList.toggle('on',!!S.ov[k]);
+  eClock.innerHTML=`<b style="color:${C.ink}">${Math.floor(S.T)}</b> s`;eMode.textContent=inside?'Inside-Out':"Aujourd'hui";eMode.style.color=inside?C.blue:C.ink;
+  const ph=!inside?0:!docked?1:v<0.19?2:3;
+  ePhases.innerHTML=['Circuit vide, ouvert','Accostage de la buse','Alimenté, débit faible','Copeaux repoussés'].map((t,i)=>`<div class="cp" style="height:16.5px;display:flex;align-items:center;gap:10px;color:${i===ph?C.ink:C.mute}"><i style="display:block;width:31px;height:2px;background:${i===ph?C.red:C.line}"></i>${t}</div>`).join('');
+  eTrap.textContent=S.trapped;eTrapL.style.left=(1334+eTrap.offsetWidth+8)+'px';
+  ePush.innerHTML=`<span style="color:${C.blue};font-size:15px;font-weight:800;letter-spacing:0">${S.pushed}</span><br><span style="color:${C.mute};letter-spacing:1.4px">repoussés</span>`;
+  const tot=S.trapped+S.pushed;eShare.style.width=(tot?S.trapped/tot*224:0).toFixed(1)+'px';
+  uiT+=dt;if(uiT<0.12)return;uiT=0;
+  const Q=AREA*1e-4*v*60000;
+  eStats.innerHTML=[['Débit',fx(Q,1),'L/min'],['Section',fx(AREA,1),'cm²'],['Seuil',inside?'0,2':'—','m/s']].map(([a,b,c])=>`<div><div class="cp mu" style="font-size:8.8px">${a}</div><div style="font-size:17px;font-weight:700;letter-spacing:-.4px">${b} <span style="font-size:9.5px;font-weight:500;color:${C.mute}">${c}</span></div></div>`).join('');
+  eLive.innerHTML=inside&&docked?`<b style="color:${C.blue}">${fx(v)}</b> m/s ↑`:'entrant ↓';
+  { // live port section
+    const up=inside&&docked&&v>0.01,len=up?10+v*46:30,ph2=(S.T*1.4)%1,col=up?C.blue:C.red;
+    let s=`<rect x="6" y="46" width="84" height="22" fill="#cfd4da" stroke="${C.ink}" stroke-width="1"/><rect x="122" y="46" width="98" height="22" fill="#cfd4da" stroke="${C.ink}" stroke-width="1"/>`;
+    s+=`<rect x="6" y="68" width="214" height="42" fill="${up?'#cfe6fb':'#fff'}"/>${up?`<rect x="90" y="46" width="32" height="22" fill="#cfe6fb"/>`:''}<rect x="6" y="110" width="214" height="10" fill="#cfd4da" stroke="${C.ink}" stroke-width="1"/>`;
+    s+=`<rect x="34" y="20" width="58" height="18" rx="2" fill="${C.ink}"/><rect x="54" y="4" width="18" height="16" fill="#6d737c"/>`;
+    for(let i=0;i<3;i++){const t=(ph2+i/3)%1,y=up?96-t*(40+len):22+t*72;s+=`<path d="M106 ${y.toFixed(1)}l-5 ${up?7:-7}h10z" fill="${col}" opacity="${(1-Math.abs(t-.5)*1.4).toFixed(2)}"/>`;}
+    const cy=up?(v>0.19?30-Math.abs(Math.sin(S.T*3))*12:40+((S.T*18)%50)):30+((S.T*40)%72);
+    s+=`<path d="M${up&&v>0.19?128:112} ${cy.toFixed(1)}a5 5 0 1 1 5 5" fill="none" stroke="${C.red}" stroke-width="2.2" stroke-linecap="round"/>`;
+    s+=`<text x="128" y="16" font-size="8.4" letter-spacing="1.2" fill="${C.mute}">ORIFICE Ø 11</text><text x="12" y="92" font-size="8.4" letter-spacing="1.2" fill="${up?C.blue:C.mute}">${up?'CIRCUIT PLEIN':'CIRCUIT VIDE'}</text>`;svgA.innerHTML=s;}
+  { // force balance
+    const X=x=>10+x*206,y0=74;let s=`<line x1="${X(0)}" x2="${X(1)}" y1="${y0}" y2="${y0}" stroke="${C.ink}" stroke-width="1"/>`;
+    for(const t of[0,0.25,0.5,0.75,1])s+=`<line x1="${X(t)}" x2="${X(t)}" y1="${y0}" y2="${y0+4}" stroke="${C.ink}" stroke-width=".8"/><text x="${X(t)}" y="${y0+15}" font-size="8" text-anchor="middle" fill="${C.mute}">${fx(t,t===0||t===1?0:2)}</text>`;
+    s+=`<rect x="${X(0.075)}" y="${y0-34}" width="${X(0.167)-X(0.075)}" height="34" fill="rgba(214,24,43,.16)" stroke="${C.red}" stroke-width=".8"/><text x="${X(0)}" y="${y0-39}" font-size="8" letter-spacing="1" fill="${C.red}">CHUTE</text>`;
+    s+=`<line x1="${X(0.2)}" x2="${X(0.2)}" y1="${y0-48}" y2="${y0}" stroke="${C.ink}" stroke-dasharray="3 3" stroke-width=".9"/><text x="${X(0.2)+5}" y="${y0-39}" font-size="8" letter-spacing="1" fill="${C.ink}">SEUIL MUJOCO 0,2</text>`;
+    const vx=X(inside?v:0);s+=`<line x1="${vx}" x2="${vx}" y1="${y0-28}" y2="${y0+2}" stroke="${C.blue}" stroke-width="3"/><path d="M${vx-5} ${y0-28}h10l-5 -8z" fill="${C.blue}"/><text x="${clamp(vx,84,146)}" y="${y0+34}" font-size="8.4" letter-spacing="1" text-anchor="middle" fill="${C.blue}">VITESSE DE SORTIE ${fx(inside?v:0)} M/S</text>`;svgB.innerHTML=s;
+    const win=inside&&docked&&v>=0.19;eVerdict.textContent=!inside?'Pas de flux : le copeau entre':win?'Le flux gagne : copeau repoussé':'Flux trop faible : le copeau entre';eVerdict.style.color=win?C.blue:C.red;}
+  { // MuJoCo chart
+    const X=x=>22+x*200,Y=y=>104-y/2*86;let s=`<text x="2" y="12" font-size="7" fill="${C.mute}">%</text>`;
+    for(const y of[0,1,2])s+=`<text x="16" y="${Y(y)+2.5}" font-size="7" text-anchor="end" fill="${C.mute}">${y}</text><line x1="${X(0)}" x2="${X(1)}" y1="${Y(y)}" y2="${Y(y)}" stroke="${y?C.line:C.ink}" stroke-width=".8"/>`;
+    for(const x of[0,0.2,0.5,1])s+=`<text x="${X(x)}" y="118" font-size="7" text-anchor="middle" fill="${C.mute}">${fx(x,1)}</text>`;
+    s+=`<text x="${X(1)}" y="130" font-size="7" letter-spacing="1" text-anchor="end" fill="${C.mute}">VITESSE DE SORTIE, M/S</text>`;
+    s+=`<path d="${MJ.map(([x,y],i)=>`${i?'L':'M'}${X(x)} ${Y(y)}`).join('')}" fill="none" stroke="${C.red}" stroke-width="1.6"/>`;
+    for(const[x,y]of MJ)s+=`<circle cx="${X(x)}" cy="${Y(y)}" r="2.6" fill="#fff" stroke="${C.red}" stroke-width="1.4"/>`;
+    s+=`<line x1="${X(0)}" x2="${X(1)}" y1="${Y(1.75)}" y2="${Y(1.75)}" stroke="${C.grey}" stroke-dasharray="3 3" stroke-width=".9"/><text x="${X(1)}" y="${Y(1.75)-4}" font-size="7" letter-spacing="1" text-anchor="end" fill="${C.grey}">AUJOURD'HUI 1,75 %</text>`;
+    const mx=X(S.vT);s+=`<line x1="${mx}" x2="${mx}" y1="${Y(2)-6}" y2="${Y(0)}" stroke="${C.blue}" stroke-width="1.6"/><circle cx="${mx}" cy="${Y(2)-6}" r="3.4" fill="${C.blue}"/>`;svgC.innerHTML=s;}
+  { // live count
+    const h=S.hist,n=70,X=i=>22+i/(n-1)*200,mx=Math.max(8,...h.map(a=>Math.max(a[0],a[1]))),Y=y=>100-y/mx*84;
+    let s=`<line x1="22" x2="222" y1="100" y2="100" stroke="${C.ink}" stroke-width=".8"/><text x="16" y="${Y(mx)+3}" font-size="7" text-anchor="end" fill="${C.mute}">${mx}</text><text x="16" y="102" font-size="7" text-anchor="end" fill="${C.mute}">0</text>`;
+    const line=(j,c)=>h.length>1?`<path d="${h.map((a,i)=>`${i?'L':'M'}${X(i+n-h.length).toFixed(1)} ${Y(a[j]).toFixed(1)}`).join('')}" fill="none" stroke="${c}" stroke-width="1.6"/>`:'';
+    s+=line(0,C.red)+line(1,C.blue)+`<text x="22" y="114" font-size="7" letter-spacing="1" fill="${C.red}">DANS LE CIRCUIT</text><text x="222" y="114" font-size="7" letter-spacing="1" text-anchor="end" fill="${C.blue}">REPOUSSÉS</text>`;svgD.innerHTML=s;
+    eRate.innerHTML=S.landed?`<b style="color:${C.ink}">${fx(100*S.trapped/Math.max(1,S.landed),1)} %</b> entrés`:'';}
+  { let s='';PORTS.forEach((p,i)=>{const[x]=portSpot(i),cx=x-620,on=i===S.track;
+      s+=`<circle cx="${cx}" cy="16" r="11" fill="${on?C.red:'#fff'}" stroke="${on?C.red:C.ink}" stroke-width="1.3"/><text x="${cx}" y="19.5" font-size="9" font-weight="700" text-anchor="middle" fill="${on?'#fff':C.ink}">${i+1}</text><text x="${cx}" y="38" font-size="8" text-anchor="middle" fill="${S.inP[i]?C.red:C.mute}">${S.inP[i]}</text>`;});svgP.innerHTML=s;
+    eCap.textContent=`${PORTS.length} orifices · ${fx(AREA,1)} cm² de section ouverte · copeaux entrés par orifice`;}
+}
+function drawCallouts(){const show=S.ov.reperes&&!S.hidden;svgCo.style.display=divCo.style.display=show?'':'none';if(!show)return;let s='';const used=[];
+  labels.forEach((l,i)=>{const[x,y,z]=proj(l.at()),e=labEls[i];if(z>1||x<300||x>1300||y<70||y>780){e.style.display='none';return;}
+    const lx=l.d[0]<0?clamp(x+l.d[0],480,1290):clamp(x+l.d[0],300,1090);let ly=clamp(y+l.d[1],110,760);for(let g=0;g<4;g++)for(const u of used)if(Math.abs(u[1]-ly)<36&&Math.abs(u[0]-lx)<260)ly=u[1]+38;used.push([lx,ly]);e.style.display='';e.style.left=lx+'px';e.style.top=ly+'px';e.style.transform=`translate(${l.d[0]<0?'-100%':'0'},-50%)`;
+    s+=`<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${lx}" y2="${ly}" stroke="${C.ink}" stroke-width=".9"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="#fff" stroke="${C.ink}" stroke-width="1.3"/>`;});svgCo.innerHTML=s;}
+
+/* ---------- interaction, tour ---------- */
+let scale=1,tier=0;const TIERS=[{pr:2,shadow:true},{pr:1.4,shadow:true},{pr:1,shadow:false}];
+function fit(){scale=Math.min(innerWidth/W,innerHeight/HH);app.style.transform=`translate(${(innerWidth-W*scale)/2}px,${(innerHeight-HH*scale)/2}px) scale(${scale})`;
+  renderer.setPixelRatio(clamp((devicePixelRatio||1)*scale,0.75,TIERS[tier].pr));renderer.setSize(W,HH,false);renderer.shadowMap.enabled=TIERS[tier].shadow;sun.castShadow=TIERS[tier].shadow;}
+addEventListener('resize',fit);fit();
+const toStage=(cx,cy)=>{const r=app.getBoundingClientRect();return[(cx-r.left)/scale,(cy-r.top)/scale];};
+const spot=el=>{const r=el.getBoundingClientRect(),[x,y]=toStage(r.left+r.width/2,r.top+r.height/2);return[x,y];};
+const tour={on:true,t0:0,i:0},click={t:-9,x:0,y:0};let idleT=0;
+const ACT={pause:()=>S.paused=!S.paused,today:()=>{if(S.mode!=='today'){S.mode='today';resetSim();}},inside:()=>{if(S.mode!=='inside'){S.mode='inside';resetSim();}}};
+for(const[k]of GROUPS.cam)ACT['cam_'+k]=()=>{S.cam=k;orb.az=orb.el=0;orb.k=1;};for(const[k]of GROUPS.cut)ACT['cut_'+k]=()=>S.cut=k;for(const[k]of GROUPS.ov)ACT['ov_'+k]=()=>S.ov[k]=S.ov[k]?0:1;
+const STEPS=[[0.2,'today'],[0.6,'cam_hero'],[5.5,'cam_orifice'],[11,'cam_coupe'],[16.5,'inside'],[17,'v',0.06],[23.5,'v',0.5],[29.5,'cam_orifice'],[35,'cut_verre'],[35.6,'cam_hero'],[41.5,'cam_plan'],[46,'cut_coupe'],[46.5,'cam_buse'],[52,'cam_hero']],LOOP=56;
+const stepSpot=s=>s[1]==='v'?[SL.x+s[2]*SL.w,836]:spot(B[s[1]]);
+function startTour(){tour.on=true;tour.t0=S.T;tour.i=0;S.paused=false;S.play=2;S.cut='coupe';Object.assign(S.ov,{reperes:1,copeaux:1,liquide:1,graphes:1});orb.az=orb.el=0;orb.k=1;S.vT=0.5;}
+function takeOver(){idleT=S.T;if(tour.on){tour.on=false;cur.style.display='none';}}
+function stepTour(){let t=S.T-tour.t0;if(t>=LOOP){tour.t0=S.T;tour.i=0;t=0;}
+  while(tour.i<STEPS.length&&t>=STEPS[tour.i][0]){const s=STEPS[tour.i++],[x,y]=stepSpot(s);if(s[1]==='v')S.vT=s[2];else ACT[s[1]]();click.t=S.T;click.x=x;click.y=y;}
+  const nx=STEPS[Math.min(tour.i,STEPS.length-1)],pv=STEPS[Math.max(0,tour.i-1)],[ax,ay]=stepSpot(pv),[bx,by]=stepSpot(nx);
+  let f=tour.i>=STEPS.length?0:clamp((t-(nx[0]-1.3))/1.3,0,1);f=f*f*(3-2*f);cur.style.display='block';cur.style.transform=`translate(${(ax+(bx-ax)*f-3).toFixed(1)}px,${(ay+(by-ay)*f-2).toFixed(1)}px)`;}
+chip.addEventListener('pointerdown',e=>{e.stopPropagation();tour.on?takeOver():startTour();});
+addEventListener('pointerdown',e=>{if(e.target!==chip)takeOver();});
+for(const k in B)B[k].addEventListener('click',()=>{takeOver();ACT[k]();const[x,y]=spot(B[k]);click.t=S.T;click.x=x;click.y=y;});
+portHits.forEach((h,i)=>h.addEventListener('click',()=>{takeOver();S.track=i;S.cam='orifice';orb.az=orb.el=0;orb.k=1;const[x,y]=portSpot(i);click.t=S.T;click.x=x;click.y=y;}));
+const dragX=(el,x0,w,fn)=>el.addEventListener('pointerdown',e=>{takeOver();el.setPointerCapture(e.pointerId);const mv=ev=>{const[x]=toStage(ev.clientX,ev.clientY);fn(clamp((x-x0)/w,0,1));idleT=S.T;};const up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);};el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);mv(e);});
+dragX(hitV,SL.x,SL.w,f=>{S.vT=Math.round(f*100)/100;if(S.mode!=='inside'){S.mode='inside';resetSim();}});dragX(hitP,SL.x,SL.w,f=>S.play=Math.round(f*(PLAY.length-1)));dragX(hitC,1348,200,f=>{S.vT=Math.round(f*100)/100;if(S.mode!=='inside'){S.mode='inside';resetSim();}});
+let drag=null;
+canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);canvas.classList.add('drag');});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;orb.az-=(e.clientX-drag.x)/scale*0.006;orb.el=clamp(orb.el+(e.clientY-drag.y)/scale*0.004,-0.9,0.9);drag={x:e.clientX,y:e.clientY};idleT=S.T;});
+const endDrag=()=>{drag=null;canvas.classList.remove('drag');};canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag);
+canvas.addEventListener('wheel',e=>{e.preventDefault();takeOver();orb.k=clamp(orb.k*Math.exp(e.deltaY*0.0012),0.4,2.2);},{passive:false});
+addEventListener('keydown',e=>{if(e.altKey||e.ctrlKey||e.metaKey)return;const k=e.key.toLowerCase(),c={1:'hero',2:'plan',3:'coupe',4:'orifice',5:'buse'}[k];takeOver();
+  if(c)ACT['cam_'+c]();else if(k===' ')S.paused=!S.paused;else if(k==='h')S.hidden=!S.hidden;else if(k==='arrowup')S.vT=clamp(S.vT+0.05,0,1);else if(k==='arrowdown')S.vT=clamp(S.vT-0.05,0,1);else if(k==='arrowleft')S.play=clamp(S.play-1,0,PLAY.length-1);else if(k==='arrowright')S.play=clamp(S.play+1,0,PLAY.length-1);else if(k==='t')ACT[S.mode==='today'?'inside':'today']();else return;e.preventDefault();});
+
+/* ---------- frame ---------- */
+const slow={n:0,sum:0,bad:0};
+function frame(dt){
+  S.T+=dt;if(tour.on)stepTour();else if(S.T-idleT>25)startTour();
+  if(!S.paused)sim(dt);stepCam(dt);
+  mill.position.set(S.xc,0,DECK);if(!S.paused)cutter.rotation.z-=dt*38*Math.max(0.25,PLAY[S.play]*4);noz.position.x=S.dock*58;
+  const wet=S.mode==='inside'?clamp(1-S.dock*4,0,1):0;M.fluid.opacity=0.3*wet;
+  bodyCut.visible=S.cut==='coupe';bodyFull.visible=S.cut==='plein';bodyGlass.visible=S.cut==='verre';
+  fluidCut.visible=S.cut==='coupe'&&wet>0.01&&!!S.ov.liquide;fluidFull.visible=S.cut==='verre'&&wet>0.01&&!!S.ov.liquide;
+  drawParticles();root.updateMatrixWorld();renderer.render(scene,camera);
+  ui.style.display=S.hidden?'none':'';for(const g of ui.querySelectorAll('[data-g]'))g.style.visibility=S.ov.graphes?'':'hidden';
+  drawUI(dt);drawCallouts();
+  const r=Math.max(0,1-(S.T-click.t)/0.55);ring.style.left=click.x+'px';ring.style.top=click.y+'px';ring.style.opacity=String(r*0.85);ring.style.transform=`scale(${(0.35+0.9*(1-r)).toFixed(3)})`;
+  if(chip.classList.contains('on')!==tour.on||!chip.firstChild){chip.classList.toggle('on',tour.on);chip.innerHTML=tour.on?'<i></i>VISITE AUTOMATIQUE · CLIQUER POUR PRENDRE LA MAIN':'▶ REPRENDRE LA VISITE';}
+  if(!window.__rec&&tier<TIERS.length-1&&S.T>3){slow.sum+=dt;slow.n++;if(slow.sum>=1){slow.bad=slow.sum/slow.n>0.03?slow.bad+1:0;slow.sum=0;slow.n=0;if(slow.bad>=2){tier++;slow.bad=0;fit();}}}
+}
+startTour();camera.position.set(-560,470,900);
+if(window.__rec){window.__frame=frame;window.__S=S;window.__take=takeOver;window.__ACT=ACT;window.__ready=true;frame(0.001);}
+else{let last=performance.now();const loop=now=>{const dt=Math.min(0.05,(now-last)/1000);last=now;frame(dt);requestAnimationFrame(loop);};requestAnimationFrame(loop);}
+</script>
+</body>
+</html>

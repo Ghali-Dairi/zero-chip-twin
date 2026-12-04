@@ -1,0 +1,119 @@
+{
+  "active": {
+    "vdev-bouclier-01": {
+      "id": "R-202611261803",
+      "q_base_lpm": 2,
+      "q_port_lpm": 27.5,
+      "q_cols_lpm": [
+        27.5,
+        22.5,
+        13.5,
+        7
+      ],
+      "p_max_bar": 1,
+      "follow_cutter": true,
+      "port_window_mm": 68,
+      "lead_mm": 40,
+      "r_tol_pct": 25,
+      "chip_alarm": 1,
+      "r_ref": 0.0003553
+    }
+  },
+  "history": [
+    {
+      "ts": 1795716218096,
+      "device": "vdev-bouclier-01",
+      "user": "ingenieur",
+      "recipe": {
+        "id": "R-202611261803",
+        "q_base_lpm": 2,
+        "q_port_lpm": 27.5,
+        "q_cols_lpm": [
+          27.5,
+          22.5,
+          13.5,
+          7
+        ],
+        "p_max_bar": 1,
+        "follow_cutter": true,
+        "port_window_mm": 68,
+        "lead_mm": 40,
+        "r_tol_pct": 25,
+        "chip_alarm": 1,
+        "r_ref": 0.0003553
+      }
+    },
+    {
+      "ts": 1795713205691,
+      "device": "vdev-bouclier-01",
+      "user": "ingenieur",
+      "recipe": {
+        "id": "R-202611261713",
+        "q_base_lpm": 2,
+        "q_port_lpm": 27.5,
+        "q_cols_lpm": [
+          27.5,
+          22.5,
+          13.5,
+          7
+        ],
+        "p_max_bar": 1,
+        "follow_cutter": true,
+        "port_window_mm": 68,
+        "lead_mm": 30,
+        "r_tol_pct": 25,
+        "chip_alarm": 1,
+        "r_ref": 0.0003553
+      }
+    },
+    {
+      "ts": 1795708414942,
+      "device": "vdev-bouclier-01",
+      "user": "ingenieur",
+      "recipe": {
+        "id": "R-202611261553",
+        "q_base_lpm": 2,
+        "q_port_lpm": 27.5,
+        "q_cols_lpm": [
+          27.5,
+          22.5,
+          13.5,
+          7
+        ],
+        "p_max_bar": 1,
+        "follow_cutter": true,
+        "port_window_mm": 68,
+        "lead_mm": 30,
+        "r_tol_pct": 25,
+        "chip_alarm": 1,
+        "r_ref": 0.0003553
+      }
+    },
+    {
+      "ts": 1795707398150,
+      "device": "vdev-bouclier-01",
+      "user": "ingenieur",
+      "recipe": {
+        "id": "R-202611261535",
+        "q_base_lpm": 2,
+        "q_port_lpm": 27.5,
+        "q_cols_lpm": [
+          27.5,
+          22.5,
+          13.5,
+          7
+        ],
+        "p_max_bar": 1,
+        "follow_cutter": true,
+        "port_window_mm": 68,
+        "r_tol_pct": 25,
+        "chip_alarm": 1,
+        "r_ref": 0.0003553
+      }
+    }
+  ],
+  "line": {
+    "wash": "toux_asym",
+    "control": "rincage_traceurs"
+  }
+}

@@ -1,0 +1,139 @@
+{
+ "title": "Bouclier 2.0 et Carte vivante des pièges — défense",
+ "fps": 30,
+ "maxDuration": 300,
+ "scenes": [
+  {
+   "id": "accroche",
+   "chapter": "",
+   "visual": "hook",
+   "pad": 0.9,
+   "text": "Cinq millimètres d'aluminium. [[slnc 350]] C'est la taille du copeau qui peut coûter un moteur. [[slnc 250]] S'il reste dans le circuit d'eau d'une culasse, il part chez le client. Et il finit dans une pompe à eau."
+  },
+  {
+   "id": "constat",
+   "chapter": "Le problème",
+   "visual": "today",
+   "pad": 0.7,
+   "text": "Aujourd'hui, pendant le surfaçage, le circuit d'eau est vide, et ouvert. Les copeaux y tombent. [[slnc 200]] Nous l'avons simulé, dans le volume réel du circuit. Sur mille copeaux qui tombent dans les orifices, neuf cent quarante-six entrent. Après le lavage, quatre-vingt-quinze y sont encore. [[slnc 300]] Autrement dit : on lave, et on espère."
+  },
+  {
+   "id": "these",
+   "chapter": "Deux solutions",
+   "visual": "thesis",
+   "pad": 0.7,
+   "text": "Nous proposons de ne plus espérer. [[slnc 250]] Deux solutions, qui se complètent. [[slnc 150]] La première empêche le copeau d'entrer : le Bouclier deux point zéro. [[slnc 150]] La seconde sait où il se cacherait, l'en déloge, et prouve qu'il n'y est plus : la Carte vivante des pièges."
+  },
+  {
+   "id": "bouclier",
+   "chapter": "Solution 1 · Bouclier 2.0",
+   "visual": "shield",
+   "pad": 0.6,
+   "text": "Le Bouclier, d'abord. Le principe tient en une phrase : un circuit plein ne se remplit pas. [[slnc 250]] Pendant le surfaçage, un pion d'appui du montage, creux, alimente le circuit avec le liquide de coupe filtré. Le liquide ressort par tous les orifices. Un copeau qui arrive est repoussé. [[slnc 200]] Pas de pompe en plus. Pas de pièce mobile. Pas une seconde de cycle ajoutée."
+  },
+  {
+   "id": "bouclier_preuve",
+   "chapter": "Solution 1 · Bouclier 2.0",
+   "visual": "shieldProof",
+   "pad": 0.7,
+   "text": "Encore faut-il le régler juste. L'eau se répartit mal : l'orifice le plus éloigné reçoit moins de quarante pour cent de la moyenne. À débit constant, deux cents copeaux sur mille passent encore. [[slnc 200]] Le Bouclier deux point zéro règle donc le débit colonne par colonne, au rythme de la fraise, et l'établit avant qu'elle n'arrive. [[slnc 200]] Résultat : plus un seul copeau n'entre dans le circuit. Avec un tiers de liquide en moins, sous trois dixièmes de bar. [[slnc 200]] Et chaque culasse laisse sa signature hydraulique : un passage bouché par un reste de noyau se voit tout de suite."
+  },
+  {
+   "id": "carte",
+   "chapter": "Solution 2 · Carte vivante des pièges",
+   "visual": "map",
+   "pad": 0.6,
+   "text": "Deuxième solution : la Carte vivante des pièges. Parce qu'aucune barrière n'est parfaite, il faut savoir où un copeau resterait. [[slnc 200]] La carte le montre : dix zones, dont une critique. Et pour chacune, l'orifice par lequel le copeau est entré."
+  },
+  {
+   "id": "carte_lavage",
+   "chapter": "Solution 2 · Carte vivante des pièges",
+   "visual": "mapWash",
+   "pad": 0.7,
+   "text": "Elle sert d'abord à régler le lavage, avant de toucher à la ligne. Et elle nous a évité une erreur : des impulsions symétriques font pire que le lavage actuel. Avec un aller long et un retour court, dans quatre orientations, il ne reste plus un seul copeau. [[slnc 250]] Ensuite, elle vit. Au rinçage, chaque copeau qui sort est compté, et la carte se met à jour. Une culasse n'est libérée qu'à zéro."
+  },
+  {
+   "id": "ensemble",
+   "chapter": "Pourquoi les deux",
+   "visual": "together",
+   "pad": 0.9,
+   "text": "Pourquoi les deux ? Parce que chacune couvre la faiblesse de l'autre. [[slnc 200]] Le Bouclier seul dépend d'un joint. S'il fuit une fois sur cent, il reste mille huit cents pièces sales par million. La Carte seule laisse les copeaux entrer : mille par million. [[slnc 250]] Ensemble : dix. [[slnc 350]] Contre cent soixante-quatorze mille aujourd'hui. [[slnc 200]] Pour vingt-quatre secondes au lavage. Et zéro à l'usinage."
+  },
+  {
+   "id": "valeur",
+   "chapter": "Pourquoi les deux",
+   "visual": "value",
+   "pad": 0.6,
+   "text": "Le coût ? Un pion creux, un débitmètre, un capteur, une vanne et un boîtier, sur l'arrosage et le montage existants. [[slnc 200]] Le gain : des culasses propres, et tracées une par une."
+  },
+  {
+   "id": "demo_vue",
+   "chapter": "Le système en fonctionnement",
+   "visual": "clip",
+   "clip": "vue",
+   "clipStart": 1.0,
+   "speed": 1,
+   "pad": 0.3,
+   "text": "Et ce n'est pas une maquette : le système tourne. [[slnc 200]] Sur le montage, un ESP32 mesure le débit et la pression, et règle la vanne cinquante fois par seconde. À la supervision, les huit orifices sont bleus, donc protégés, pendant que la fraise avance.",
+   "window": "Bouclier 2.0 · supervision du poste",
+   "caption": "Supervision en direct · ESP32 → MQTT → SCADA"
+  },
+  {
+   "id": "demo_ligne",
+   "chapter": "Le système en fonctionnement",
+   "visual": "clip",
+   "clip": "ligne",
+   "clipStart": 0,
+   "speed": 1.3,
+   "pad": 0.3,
+   "text": "Toute la ligne vit dans un jumeau numérique. On y lance mille culasses : l'usinage sous bouclier, le lavage guidé par la carte, le comptage. [[slnc 150]] Chaque pièce suit sa décision : libérée, renvoyée au lavage, ou retenue.",
+   "window": "Jumeau de ligne 3D",
+   "caption": "Jumeau numérique de la ligne · 1 000 culasses simulées"
+  },
+  {
+   "id": "demo_carte",
+   "chapter": "Le système en fonctionnement",
+   "visual": "clip",
+   "clip": "carte",
+   "clipStart": 1.0,
+   "speed": 1.9,
+   "pad": 0.3,
+   "text": "La carte se balaye en un clic, zone par zone, avec le traitement de chacune.",
+   "window": "Carte vivante des pièges",
+   "caption": "Carte vivante des pièges · balayage des zones"
+  },
+  {
+   "id": "demo_assistant",
+   "chapter": "Le système en fonctionnement",
+   "visual": "clip",
+   "clip": "assistant",
+   "clipStart": 11.5,
+   "speed": 1.6,
+   "pad": 0.3,
+   "text": "Et un assistant répond à voix haute, trace les courbes, et rédige le rapport complet.",
+   "window": "Assistant",
+   "caption": "Assistant · réponses, graphiques et rapport PDF"
+  },
+  {
+   "id": "objections",
+   "chapter": "Vos questions",
+   "visual": "objections",
+   "pad": 0.6,
+   "text": "Vos questions, nous nous les sommes posées. [[slnc 200]] Si le joint du pion fuit ? La signature le détecte, et la pièce est retenue. [[slnc 150]] Si le réseau tombe ? L'ESP32 continue seul, avec sa dernière recette. [[slnc 150]] Et la sécurité ? L'arrêt d'urgence reste câblé, et rien ne change sur la machine sans la validation d'un ingénieur."
+  },
+  {
+   "id": "demande",
+   "chapter": "La suite",
+   "visual": "ask",
+   "pad": 0.7,
+   "text": "Soyons précis sur ce qui reste à faire. Ces chiffres viennent de la simulation, sur une culasse générique. [[slnc 200]] Ce que nous demandons, c'est une vraie pièce. Cinq culasses et des traceurs colorés : en une semaine, la carte est recalée sur votre géométrie. Puis trente pièces, pour valider le pion."
+  },
+  {
+   "id": "fin",
+   "chapter": "",
+   "visual": "end",
+   "pad": 2.2,
+   "text": "Bouclier deux point zéro. Carte vivante des pièges. [[slnc 350]] Le copeau n'entre plus. [[slnc 250]] Et nous le prouvons."
+  }
+ ]
+}

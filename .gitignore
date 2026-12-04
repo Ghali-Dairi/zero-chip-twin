@@ -1,0 +1,13 @@
+node_modules/
+.pio/
+__pycache__/
+*.pyc
+.DS_Store
+.env
+server/data/historian.db*
+server/data/users.json
+server/data/audit*
+video/build/
+video/*.mp4
+blender/renders/video/orbit/
+*.blend1

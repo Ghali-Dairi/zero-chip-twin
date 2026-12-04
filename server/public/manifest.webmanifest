@@ -1,0 +1,17 @@
+{
+  "name": "Bouclier 2.0 · SCADA",
+  "short_name": "Bouclier 2.0",
+  "description": "Supervision du Bouclier 2.0 et de la Carte vivante des pièges",
+  "lang": "fr",
+  "start_url": "/#vue",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#14161b",
+  "theme_color": "#101217",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

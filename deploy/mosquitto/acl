@@ -1,0 +1,12 @@
+# Chaque ESP32 ne publie que sous son propre identifiant et ne lit que ses commandes.
+pattern write uir/defi04/usinage/op20/%c/status
+pattern write uir/defi04/usinage/op20/%c/telemetry
+pattern write uir/defi04/usinage/op20/%c/event
+pattern write uir/defi04/usinage/op20/%c/cmd/ack
+pattern read  uir/defi04/usinage/op20/%c/cmd
+
+# Le SCADA lit tout le poste et écrit les commandes.
+user scada
+topic read  uir/defi04/usinage/op20/#
+topic write uir/defi04/usinage/op20/+/cmd
+# L'appareil virtuel (démonstration) se comporte comme un ESP32 : il est couvert par les « pattern » ci-dessus via son client id.

@@ -1,0 +1,299 @@
+1
+00:00:00,300 --> 00:00:02,178
+Cinq millimètres d'aluminium.
+
+2
+00:00:02,178 --> 00:00:04,567
+C'est la taille du copeau qui peut coûter un moteur.
+
+3
+00:00:04,567 --> 00:00:07,829
+S'il reste dans le circuit d'eau d'une culasse, il part chez le client.
+
+4
+00:00:07,829 --> 00:00:09,706
+Et il finit dans une pompe à eau.
+
+5
+00:00:10,406 --> 00:00:15,105
+Aujourd'hui, pendant le surfaçage, le circuit d'eau est vide, et ouvert.
+
+6
+00:00:15,105 --> 00:00:16,541
+Les copeaux y tombent.
+
+7
+00:00:16,541 --> 00:00:20,065
+Nous l'avons simulé, dans le volume réel du circuit.
+
+8
+00:00:20,065 --> 00:00:24,201
+Sur mille copeaux qui tombent dans les orifices, neuf cent quarante-six entrent.
+
+9
+00:00:24,201 --> 00:00:27,147
+Après le lavage, quatre-vingt-quinze y sont encore.
+
+10
+00:00:27,147 --> 00:00:30,065
+Autrement dit : on lave, et on espère.
+
+11
+00:00:30,765 --> 00:00:32,669
+Nous proposons de ne plus espérer.
+
+12
+00:00:32,669 --> 00:00:34,572
+Deux solutions, qui se complètent.
+
+13
+00:00:34,572 --> 00:00:38,566
+La première empêche le copeau d'entrer : le Bouclier 2.0.
+
+14
+00:00:38,566 --> 00:00:44,541
+La seconde sait où il se cacherait, l'en déloge, et prouve qu'il n'y est plus : la Carte vivante des pièges.
+
+15
+00:00:45,241 --> 00:00:46,549
+Le Bouclier, d'abord.
+
+16
+00:00:46,549 --> 00:00:50,849
+Le principe tient en une phrase : un circuit plein ne se remplit pas.
+
+17
+00:00:50,849 --> 00:00:57,770
+Pendant le surfaçage, un pion d'appui du montage, creux, alimente le circuit avec le liquide de coupe filtré.
+
+18
+00:00:57,770 --> 00:00:59,948
+Le liquide ressort par tous les orifices.
+
+19
+00:00:59,948 --> 00:01:01,754
+Un copeau qui arrive est repoussé.
+
+20
+00:01:01,754 --> 00:01:02,869
+Pas de pompe en plus.
+
+21
+00:01:02,869 --> 00:01:03,931
+Pas de pièce mobile.
+
+22
+00:01:03,931 --> 00:01:05,834
+Pas une seconde de cycle ajoutée.
+
+23
+00:01:06,534 --> 00:01:08,150
+Encore faut-il le régler juste.
+
+24
+00:01:08,150 --> 00:01:13,311
+L'eau se répartit mal : l'orifice le plus éloigné reçoit moins de quarante pour cent de la moyenne.
+
+25
+00:01:13,311 --> 00:01:16,673
+À débit constant, deux cents copeaux sur mille passent encore.
+
+26
+00:01:16,673 --> 00:01:25,022
+Le Bouclier 2.0 règle donc le débit colonne par colonne, au rythme de la fraise, et l'établit avant qu'elle n'arrive.
+
+27
+00:01:25,022 --> 00:01:28,711
+Résultat : plus un seul copeau n'entre dans le circuit.
+
+28
+00:01:28,711 --> 00:01:31,955
+Avec un tiers de liquide en moins, sous trois dixièmes de bar.
+
+29
+00:01:31,955 --> 00:01:38,140
+Et chaque culasse laisse sa signature hydraulique : un passage bouché par un reste de noyau se voit tout de suite.
+
+30
+00:01:38,840 --> 00:01:42,003
+Deuxième solution : la Carte vivante des pièges.
+
+31
+00:01:42,003 --> 00:01:47,210
+Parce qu'aucune barrière n'est parfaite, il faut savoir où un copeau resterait.
+
+32
+00:01:47,210 --> 00:01:50,635
+La carte le montre : dix zones, dont une critique.
+
+33
+00:01:50,635 --> 00:01:54,044
+Et pour chacune, l'orifice par lequel le copeau est entré.
+
+34
+00:01:54,744 --> 00:01:58,530
+Elle sert d'abord à régler le lavage, avant de toucher à la ligne.
+
+35
+00:01:58,530 --> 00:02:03,937
+Et elle nous a évité une erreur : des impulsions symétriques font pire que le lavage actuel.
+
+36
+00:02:03,937 --> 00:02:10,263
+Avec un aller long et un retour court, dans quatre orientations, il ne reste plus un seul copeau.
+
+37
+00:02:10,263 --> 00:02:11,437
+Ensuite, elle vit.
+
+38
+00:02:11,437 --> 00:02:16,328
+Au rinçage, chaque copeau qui sort est compté, et la carte se met à jour.
+
+39
+00:02:16,328 --> 00:02:18,287
+Une culasse n'est libérée qu'à zéro.
+
+40
+00:02:18,987 --> 00:02:19,993
+Pourquoi les deux ?
+
+41
+00:02:19,993 --> 00:02:22,588
+Parce que chacune couvre la faiblesse de l'autre.
+
+42
+00:02:22,588 --> 00:02:24,442
+Le Bouclier seul dépend d'un joint.
+
+43
+00:02:24,442 --> 00:02:28,808
+S'il fuit une fois sur cent, il reste mille huit cents pièces sales par million.
+
+44
+00:02:28,808 --> 00:02:32,876
+La Carte seule laisse les copeaux entrer : mille par million.
+
+45
+00:02:32,876 --> 00:02:34,216
+Ensemble : dix.
+
+46
+00:02:34,216 --> 00:02:36,525
+Contre cent soixante-quatorze mille aujourd'hui.
+
+47
+00:02:36,525 --> 00:02:38,304
+Pour vingt-quatre secondes au lavage.
+
+48
+00:02:38,304 --> 00:02:39,625
+Et zéro à l'usinage.
+
+49
+00:02:40,325 --> 00:02:40,900
+Le coût ?
+
+50
+00:02:40,900 --> 00:02:47,668
+Un pion creux, un débitmètre, un capteur, une vanne et un boîtier, sur l'arrosage et le montage existants.
+
+51
+00:02:47,668 --> 00:02:51,331
+Le gain : des culasses propres, et tracées une par une.
+
+52
+00:02:52,031 --> 00:02:54,567
+Et ce n'est pas une maquette : le système tourne.
+
+53
+00:02:54,567 --> 00:03:00,492
+Sur le montage, un ESP32 mesure le débit et la pression, et règle la vanne cinquante fois par seconde.
+
+54
+00:03:00,492 --> 00:03:05,694
+À la supervision, les huit orifices sont bleus, donc protégés, pendant que la fraise avance.
+
+55
+00:03:06,394 --> 00:03:09,109
+Toute la ligne vit dans un jumeau numérique.
+
+56
+00:03:09,109 --> 00:03:14,972
+On y lance mille culasses : l'usinage sous bouclier, le lavage guidé par la carte, le comptage.
+
+57
+00:03:14,972 --> 00:03:19,355
+Chaque pièce suit sa décision : libérée, renvoyée au lavage, ou retenue.
+
+58
+00:03:20,055 --> 00:03:25,252
+La carte se balaye en un clic, zone par zone, avec le traitement de chacune.
+
+59
+00:03:25,952 --> 00:03:30,465
+Et un assistant répond à voix haute, trace les courbes, et rédige le rapport complet.
+
+60
+00:03:31,165 --> 00:03:33,926
+Vos questions, nous nous les sommes posées.
+
+61
+00:03:33,926 --> 00:03:35,596
+Si le joint du pion fuit ?
+
+62
+00:03:35,596 --> 00:03:38,743
+La signature le détecte, et la pièce est retenue.
+
+63
+00:03:38,743 --> 00:03:40,027
+Si le réseau tombe ?
+
+64
+00:03:40,027 --> 00:03:43,946
+L'ESP32 continue seul, avec sa dernière recette.
+
+65
+00:03:43,946 --> 00:03:44,898
+Et la sécurité ?
+
+66
+00:03:44,898 --> 00:03:50,877
+L'arrêt d'urgence reste câblé, et rien ne change sur la machine sans la validation d'un ingénieur.
+
+67
+00:03:51,577 --> 00:03:53,837
+Soyons précis sur ce qui reste à faire.
+
+68
+00:03:53,837 --> 00:03:57,662
+Ces chiffres viennent de la simulation, sur une culasse générique.
+
+69
+00:03:57,662 --> 00:04:00,400
+Ce que nous demandons, c'est une vraie pièce.
+
+70
+00:04:00,400 --> 00:04:05,940
+Cinq culasses et des traceurs colorés : en une semaine, la carte est recalée sur votre géométrie.
+
+71
+00:04:05,940 --> 00:04:08,501
+Puis trente pièces, pour valider le pion.
+
+72
+00:04:09,201 --> 00:04:10,657
+Bouclier 2.0.
+
+73
+00:04:10,657 --> 00:04:12,453
+Carte vivante des pièges.
+
+74
+00:04:12,453 --> 00:04:13,660
+Le copeau n'entre plus.
+
+75
+00:04:13,660 --> 00:04:15,979
+Et nous le prouvons.

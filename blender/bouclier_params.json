@@ -1,0 +1,22 @@
+{
+  "_comment": "Pion creux Bouclier 2.0 — written by the SCADA optimizer (server/src/ai/optimizer.js). Units mm. Defaults until the optimizer runs.",
+  "inlet_center_mm": [171, -34, 78],
+  "inlet_axis": [1, 0, 0],
+  "inlet_bore_d": 28,
+  "pin": {
+    "nose_od": 27.6,
+    "nose_len": 12,
+    "bore_d": 14,
+    "oring_cs": 2.62,
+    "oring_groove_from_tip": 5,
+    "chamfer": 1.5,
+    "flange_d": 52,
+    "flange_t": 12,
+    "body_d": 36,
+    "body_len": 40,
+    "barb_d": 19,
+    "barb_len": 28,
+    "material": "inox 316L, nez rectifié h7, joint torique FKM"
+  },
+  "recipe": {"q_base_lpm": 6.0, "q_port_lpm": 23.0, "p_max_bar": 1.0, "port_window_mm": 68}
+}

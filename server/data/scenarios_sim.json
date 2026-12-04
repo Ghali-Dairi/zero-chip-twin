@@ -1,0 +1,115 @@
+{
+ "note": "MuJoCo 4.0.1, copeaux alu 5x2x0,6 mm, champ potentiel impos\u00e9 (pas de CFD), g\u00e9om\u00e9trie g\u00e9n\u00e9rique",
+ "chips_per_run": 1000,
+ "washes": {
+  "actuel": {
+   "entered": 946,
+   "remaining": 95,
+   "retention": 0.10042283298097252,
+   "wash_s": 2.4,
+   "rinse": {
+    "counted": 16,
+    "remaining": 79,
+    "removed_frac": 0.16842105263157894
+   }
+  },
+  "debit_x3": {
+   "entered": 946,
+   "remaining": 7,
+   "retention": 0.007399577167019027,
+   "wash_s": 2.4,
+   "rinse": {
+    "counted": 4,
+    "remaining": 3,
+    "removed_frac": 0.5714285714285714
+   }
+  },
+  "oriente": {
+   "entered": 946,
+   "remaining": 8,
+   "retention": 0.008456659619450317,
+   "wash_s": 2.4,
+   "rinse": {
+    "counted": 1,
+    "remaining": 7,
+    "removed_frac": 0.125
+   }
+  },
+  "oriente_x3": {
+   "entered": 946,
+   "remaining": 5,
+   "retention": 0.005285412262156448,
+   "wash_s": 2.4,
+   "rinse": {
+    "counted": 3,
+    "remaining": 2,
+    "removed_frac": 0.6
+   }
+  },
+  "toux": {
+   "entered": 946,
+   "remaining": 347,
+   "retention": 0.3668076109936575,
+   "wash_s": 2.400000000000001,
+   "rinse": {
+    "counted": 21,
+    "remaining": 326,
+    "removed_frac": 0.06051873198847262
+   }
+  },
+  "toux_asym": {
+   "entered": 946,
+   "remaining": 0,
+   "retention": 0.0,
+   "wash_s": 2.4,
+   "rinse": {
+    "counted": 0,
+    "remaining": 0,
+    "removed_frac": 0.0
+   }
+  },
+  "toux_asym_x3_oriente": {
+   "entered": 946,
+   "remaining": 0,
+   "retention": 0.0,
+   "wash_s": 3.599999999999999,
+   "rinse": {
+    "counted": 0,
+    "remaining": 0,
+    "removed_frac": 0.0
+   }
+  }
+ },
+ "air": [
+  {
+   "v_mean_mps": 0.0,
+   "q_air_lpm": 0,
+   "entered": 951,
+   "chips": 1000
+  },
+  {
+   "v_mean_mps": 2.0,
+   "q_air_lpm": 91,
+   "entered": 824,
+   "chips": 1000
+  },
+  {
+   "v_mean_mps": 4.0,
+   "q_air_lpm": 182,
+   "entered": 542,
+   "chips": 1000
+  },
+  {
+   "v_mean_mps": 7.0,
+   "q_air_lpm": 319,
+   "entered": 260,
+   "chips": 1000
+  },
+  {
+   "v_mean_mps": 10.0,
+   "q_air_lpm": 456,
+   "entered": 105,
+   "chips": 1000
+  }
+ ]
+}

@@ -1,0 +1,82 @@
+[
+ {
+  "condition": "dry",
+  "outflow_m_s": 0.0,
+  "filled": false,
+  "chips": 1200,
+  "in_jacket": 21,
+  "in_port": 0,
+  "on_deck": 467,
+  "finite": true
+ },
+ {
+  "condition": "fed 0.0 m/s",
+  "outflow_m_s": 0.0,
+  "filled": true,
+  "chips": 1200,
+  "in_jacket": 22,
+  "in_port": 0,
+  "on_deck": 466,
+  "finite": true
+ },
+ {
+  "condition": "fed 0.05 m/s",
+  "outflow_m_s": 0.05,
+  "filled": true,
+  "chips": 1200,
+  "in_jacket": 22,
+  "in_port": 0,
+  "on_deck": 466,
+  "finite": true
+ },
+ {
+  "condition": "fed 0.1 m/s",
+  "outflow_m_s": 0.1,
+  "filled": true,
+  "chips": 1200,
+  "in_jacket": 22,
+  "in_port": 0,
+  "on_deck": 466,
+  "finite": true
+ },
+ {
+  "condition": "fed 0.2 m/s",
+  "outflow_m_s": 0.2,
+  "filled": true,
+  "chips": 1200,
+  "in_jacket": 0,
+  "in_port": 2,
+  "on_deck": 488,
+  "finite": true
+ },
+ {
+  "condition": "fed 0.3 m/s",
+  "outflow_m_s": 0.3,
+  "filled": true,
+  "chips": 1200,
+  "in_jacket": 0,
+  "in_port": 0,
+  "on_deck": 489,
+  "finite": true
+ },
+ {
+  "condition": "fed 0.5 m/s",
+  "outflow_m_s": 0.5,
+  "filled": true,
+  "chips": 1200,
+  "in_jacket": 0,
+  "in_port": 0,
+  "on_deck": 494,
+  "finite": true
+ },
+ {
+  "condition": "fed 1.0 m/s",
+  "outflow_m_s": 1.0,
+  "filled": true,
+  "chips": 1200,
+  "in_jacket": 0,
+  "in_port": 0,
+  "on_deck": 499,
+  "finite": true
+ }
+]

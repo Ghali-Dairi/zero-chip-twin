@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bouclier 2.0 · présentation</title>
+<link rel="stylesheet" href="stage.css">
+</head>
+<body>
+<div id="stage">
+  <div id="bg"></div>
+  <div id="scene"></div>
+  <div id="chrome">
+    <div id="chapter"><i></i><span></span></div>
+    <div id="mark">BOUCLIER 2.0 · CARTE VIVANTE DES PIÈGES</div>
+    <div id="progress"><b></b></div>
+  </div>
+  <div id="fade"></div>
+</div>
+<div id="player" hidden>
+  <button id="pp">Lecture</button><input id="scrub" type="range" min="0" max="1000" value="0"><span id="tc">0:00</span>
+  <select id="chap"></select>
+</div>
+<audio id="audio" preload="auto"></audio>
+<script type="module" src="stage.js"></script>
+</body>
+</html>
